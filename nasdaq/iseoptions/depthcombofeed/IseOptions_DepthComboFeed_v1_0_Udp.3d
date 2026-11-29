@@ -202,6 +202,7 @@ casetype _OptionalNttSize (Bool present) {
 
 // One update of one side of one price level. The Price, Size, Cust Size, ProCust Size and NTTSize fields are present for New and Change Update Actions only; if Update Action is Delete or Delete From they are absent, so the entry is 23 or 3 bytes long.
 typedef struct _DepthIncrementals (mutable UINT32 * tally) {
+  unit counted {:on-success var counted_so_far = *tally; if (counted_so_far < 4294967295) { *tally = counted_so_far + 1; return true; } else { return false; } };
   UINT8 update_action;                                                                                                                                             // byte 0
   UINT8 depth_side;                                                                                                                                                // byte 1
   UINT8 level;                                                                                                                                                     // byte 2
@@ -210,7 +211,6 @@ typedef struct _DepthIncrementals (mutable UINT32 * tally) {
   OptionalCustSize(((update_action == 0x4E) || (update_action == 0x43))) cust_size;
   OptionalProCustSize(((update_action == 0x4E) || (update_action == 0x43))) pro_cust_size;
   OptionalNttSize(((update_action == 0x4E) || (update_action == 0x43))) ntt_size;
-  unit counted {:on-success var counted_so_far = *tally; if (counted_so_far < 4294967295) { *tally = counted_so_far + 1; return true; } else { return false; } };
 } DepthIncrementals;
 
 // This message is used to send information regarding any of the top five price levels of an option s order book. The message may contain multiple repeating items, each of which updates one side of one price level. All repeating items within the message relate to the same option.

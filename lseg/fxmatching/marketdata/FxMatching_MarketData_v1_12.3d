@@ -43,6 +43,52 @@
 //
 // Verify and write the validators: everparse.sh --odir out FxMatching_MarketData_v1_12.3d
 
+// ---- Values ------------------------------------------------------------------
+
+// Security Type: one byte code
+#define SECURITY_TYPE_FXSPOT 0x00   // Fxspot
+#define SECURITY_TYPE_FXNDF 0x01    // Fxndf
+#define SECURITY_TYPE_FXFWD 0x02    // Fxfwd
+#define SECURITY_TYPE_FXSWAP 0x03   // Fxswap
+#define SECURITY_TYPE_FXNDS 0x04    // Fxnds
+#define SECURITY_TYPE_INVALID 0x7F  // Invalid
+
+// Md Entry Type: one byte code
+#define MD_ENTRY_TYPE_BID 0x30                                   // Bid
+#define MD_ENTRY_TYPE_OFFER 0x31                                 // Offer
+#define MD_ENTRY_TYPE_TRADE 0x32                                 // Trade
+#define MD_ENTRY_TYPE_OPENINGPRICE 0x34                          // Openingprice
+#define MD_ENTRY_TYPE_SETTLEMENTPRICE 0x36                       // Settlementprice
+#define MD_ENTRY_TYPE_TRADINGSESSIONHIGHPRICE 0x37               // Tradingsessionhighprice
+#define MD_ENTRY_TYPE_TRADINGSESSIONLOWPRICE 0x38                // Tradingsessionlowprice
+#define MD_ENTRY_TYPE_TRADINGSESSIONVWAP 0x39                    // Tradingsessionvwap
+#define MD_ENTRY_TYPE_TRADEVOLUME 0x42                           // Tradevolume
+#define MD_ENTRY_TYPE_OPENINTEREST 0x43                          // Openinterest
+#define MD_ENTRY_TYPE_IMPLIEDBID 0x45                            // Impliedbid
+#define MD_ENTRY_TYPE_IMPLIEDOFFER 0x46                          // Impliedoffer
+#define MD_ENTRY_TYPE_EMPTYBOOK 0x4A                             // Emptybook
+#define MD_ENTRY_TYPE_SESSIONHIGHBID 0x4E                        // Sessionhighbid
+#define MD_ENTRY_TYPE_SESSIONLOWOFFER 0x4F                       // Sessionlowoffer
+#define MD_ENTRY_TYPE_FIXINGPRICE 0x57                           // Fixingprice
+#define MD_ENTRY_TYPE_ELECTRONICVOLUME 0x65                      // Electronicvolume
+#define MD_ENTRY_TYPE_THRESHOLDLIMITSANDPRICEBANDVARIATION 0x67  // Thresholdlimitsandpricebandvariation
+
+// Md Update Action: one byte code
+#define MD_UPDATE_ACTION_NEW 0x00     // New
+#define MD_UPDATE_ACTION_CHANGE 0x01  // Change
+#define MD_UPDATE_ACTION_DELETE 0x02  // Delete
+
+// Aggressor Side: one byte code
+#define AGGRESSOR_SIDE_NONE 0x00      // None
+#define AGGRESSOR_SIDE_BUYSIDE 0x01   // Buyside
+#define AGGRESSOR_SIDE_SELLSIDE 0x02  // Sellside
+
+// Security Update Action: one byte code
+#define SECURITY_UPDATE_ACTION_ADD 0x41       // Add
+#define SECURITY_UPDATE_ACTION_DELETE 0x44    // Delete
+#define SECURITY_UPDATE_ACTION_MODIFY 0x4D    // Modify
+#define SECURITY_UPDATE_ACTION_NOCHANGE 0x4E  // Nochange
+
 // ---- Types -------------------------------------------------------------------
 
 // Standard technical header included in all packets sent
@@ -54,17 +100,173 @@ typedef struct _BinaryPacketHeader {
   UINT16 packet_len;    // bytes 18 to 19
 } BinaryPacketHeader;
 
-// Simple Binary Encoding Header
-typedef struct _SbeHeader {
-  UINT16 block_length;  // bytes 0 to 1
-  UINT16 template_id;   // bytes 2 to 3
-  UINT16 schema_id;     // bytes 4 to 5
-  UINT16 version;       // bytes 6 to 7
-} SbeHeader;
+// Number of entries in Market Data message
+typedef struct _MDFullRefreshNoMDEntriesGroup {
+  UINT8 md_entry_type;    // byte 0
+  UINT64 md_entry_px;     // bytes 1 to 8, signed, read here as unsigned
+  UINT64 md_entry_size;   // bytes 9 to 16, signed, read here as unsigned
+  UINT8 numberof_orders;  // byte 17
+} MDFullRefreshNoMDEntriesGroup;
+
+// NoMDEntries Block
+typedef struct _MDFullRefreshNoMDEntriesGroups {
+  UINT16 block_length;                                                                                             // bytes 0 to 1
+  UINT16 num_in_group;                                                                                             // bytes 2 to 3
+  MDFullRefreshNoMDEntriesGroup m_d_full_refresh_no_m_d_entries_group[:byte-size (((UINT32) num_in_group) * 18)];
+} MDFullRefreshNoMDEntriesGroups;
+
+// MDFullRefresh
+typedef struct _MdFullRefresh {
+  UINT64 last_msg_seq_num_processed;                                      // bytes 0 to 7
+  UINT32 security_id;                                                     // bytes 8 to 11, signed, read here as unsigned
+  UINT64 sequence_number;                                                 // bytes 12 to 19
+  UINT64 transact_time;                                                   // bytes 20 to 27
+  UINT8 security_type;                                                    // byte 28, signed, read here as unsigned
+  UINT32 global_seq_num;                                                  // bytes 29 to 32, signed, read here as unsigned
+  MDFullRefreshNoMDEntriesGroups m_d_full_refresh_no_m_d_entries_groups;
+} MdFullRefresh;
+
+// Number of entries in Market Data message
+typedef struct _MDIncrementalRefreshNoMDEntriesGroup {
+  UINT8 md_update_action;  // byte 0, signed, read here as unsigned
+  UINT8 md_entry_type;     // byte 1
+  UINT64 md_entry_px;      // bytes 2 to 9, signed, read here as unsigned
+  UINT64 md_entry_size;    // bytes 10 to 17, signed, read here as unsigned
+  UINT8 numberof_orders;   // byte 18
+} MDIncrementalRefreshNoMDEntriesGroup;
+
+// NoMDEntries Block
+typedef struct _MDIncrementalRefreshNoMDEntriesGroups {
+  UINT16 block_length;                                                                                                           // bytes 0 to 1
+  UINT16 num_in_group;                                                                                                           // bytes 2 to 3
+  MDIncrementalRefreshNoMDEntriesGroup m_d_incremental_refresh_no_m_d_entries_group[:byte-size (((UINT32) num_in_group) * 19)];
+} MDIncrementalRefreshNoMDEntriesGroups;
+
+// MDIncrementalRefreshBook
+typedef struct _MdIncrementalRefresh {
+  UINT32 security_id;                                                                   // bytes 0 to 3, signed, read here as unsigned
+  UINT64 sequence_number;                                                               // bytes 4 to 11
+  UINT64 transact_time;                                                                 // bytes 12 to 19
+  UINT32 global_seq_num;                                                                // bytes 20 to 23, signed, read here as unsigned
+  MDIncrementalRefreshNoMDEntriesGroups m_d_incremental_refresh_no_m_d_entries_groups;
+} MdIncrementalRefresh;
+
+// Trade
+typedef struct _TradeDate {
+  UINT16 year;  // bytes 0 to 1
+  UINT8 month;  // byte 2
+  UINT8 day;    // byte 3
+} TradeDate;
+
+// Instrument list and definition
+typedef struct _SettlDate {
+  UINT16 year;  // bytes 0 to 1
+  UINT8 month;  // byte 2
+  UINT8 day;    // byte 3
+} SettlDate;
+
+// Number of entries in Market Data message
+typedef struct _MDIncrementalRefreshTradesNoMDEntriesGroup {
+  UINT64 transact_time;  // bytes 0 to 7
+  SettlDate settl_date;  // bytes 8 to 11
+  UINT64 md_entry_px;    // bytes 12 to 19, signed, read here as unsigned
+  UINT64 md_entry_size;  // bytes 20 to 27, signed, read here as unsigned
+  UINT8 aggressor_side;  // byte 28
+} MDIncrementalRefreshTradesNoMDEntriesGroup;
+
+// NoMDEntries Block
+typedef struct _MDIncrementalRefreshTradesNoMDEntriesGroups {
+  UINT16 block_length;                                                                                                                        // bytes 0 to 1
+  UINT16 num_in_group;                                                                                                                        // bytes 2 to 3
+  MDIncrementalRefreshTradesNoMDEntriesGroup m_d_incremental_refresh_trades_no_m_d_entries_group[:byte-size (((UINT32) num_in_group) * 29)];
+} MDIncrementalRefreshTradesNoMDEntriesGroups;
+
+// Trade
+typedef struct _MdIncrementalRefreshTrades {
+  UINT32 security_id;                                                                                // bytes 0 to 3, signed, read here as unsigned
+  TradeDate trade_date;                                                                              // bytes 4 to 7
+  UINT32 global_seq_num;                                                                             // bytes 8 to 11, signed, read here as unsigned
+  MDIncrementalRefreshTradesNoMDEntriesGroups m_d_incremental_refresh_trades_no_m_d_entries_groups;
+} MdIncrementalRefreshTrades;
+
+// Instrument list and definition
+typedef struct _SnapshotConflationInterval {
+  UINT8 hour;          // byte 0
+  UINT8 minute;        // byte 1
+  UINT8 second;        // byte 2
+  UINT16 millisecond;  // bytes 3 to 4
+} SnapshotConflationInterval;
+
+// Instrument list and definition
+typedef struct _SecurityDefinition {
+  UINT8 security_update_action;                                        // byte 0
+  UINT64 last_update_time;                                             // bytes 1 to 8
+  UINT8 symbol[16];                                                    // bytes 9 to 24
+  UINT32 security_id;                                                  // bytes 25 to 28, signed, read here as unsigned
+  UINT8 security_id_source;                                            // byte 29
+  UINT8 security_type;                                                 // byte 30, signed, read here as unsigned
+  SettlDate settl_date;                                                // bytes 31 to 34
+  UINT8 currency_1[3];                                                 // bytes 35 to 37
+  UINT8 currency_2[3];                                                 // bytes 38 to 40
+  UINT8 rate_precision;                                                // byte 41
+  UINT8 left_dps;                                                      // byte 42
+  UINT8 right_dps;                                                     // byte 43
+  UINT8 cls;                                                           // byte 44
+  UINT64 book_depth_price_threshold;                                   // bytes 45 to 52, signed, read here as unsigned
+  SnapshotConflationInterval snapshot_conflation_interval;             // bytes 53 to 57
+  SnapshotConflationInterval inc_refresh_conflation_interval;          // bytes 58 to 62
+  SnapshotConflationInterval trades_feed_conflation_interval;          // bytes 63 to 67
+  SnapshotConflationInterval security_definition_conflation_interval;  // bytes 68 to 72
+  UINT8 depth_of_book;                                                 // byte 73
+} SecurityDefinition;
+
+// Number of entries in Market Data message
+typedef struct _MDStatisticNoMDEntriesGroup {
+  UINT8 md_entry_type;   // byte 0
+  UINT64 transact_time;  // bytes 1 to 8
+  UINT64 md_entry_px;    // bytes 9 to 16, signed, read here as unsigned
+  UINT64 md_entry_size;  // bytes 17 to 24, signed, read here as unsigned
+  UINT32 no_trades;      // bytes 25 to 28
+} MDStatisticNoMDEntriesGroup;
+
+// NoMDEntries Block
+typedef struct _MDStatisticNoMDEntriesGroups {
+  UINT16 block_length;                                                                                        // bytes 0 to 1
+  UINT16 num_in_group;                                                                                        // bytes 2 to 3
+  MDStatisticNoMDEntriesGroup m_d_statistic_no_m_d_entries_group[:byte-size (((UINT32) num_in_group) * 29)];
+} MDStatisticNoMDEntriesGroups;
+
+// Market Data Statistics
+typedef struct _MdStatistic {
+  UINT32 security_id;                                                // bytes 0 to 3, signed, read here as unsigned
+  UINT64 last_update_time;                                           // bytes 4 to 11
+  UINT32 global_seq_num;                                             // bytes 12 to 15, signed, read here as unsigned
+  SettlDate settl_date;                                              // bytes 16 to 19
+  UINT64 md_statistic_start_date;                                    // bytes 20 to 27, signed, read here as unsigned
+  UINT64 md_statistic_end_date;                                      // bytes 28 to 35, signed, read here as unsigned
+  MDStatisticNoMDEntriesGroups m_d_statistic_no_m_d_entries_groups;
+} MdStatistic;
+
+// Branch
+casetype _Payload (UINT16 selector) {
+  switch (selector) {
+    case 0x000A: unit admin_heartbeat;
+    case 0x006E: unit end_marker;
+    case 0x0014: MdFullRefresh md_full_refresh;
+    case 0x0015: MdIncrementalRefresh md_incremental_refresh;
+    case 0x006F: MdIncrementalRefreshTrades md_incremental_refresh_trades;
+    case 0x0012: SecurityDefinition security_definition;
+    case 0x001E: MdStatistic md_statistic;
+  }
+} Payload;
 
 // Lseg FX Matching Sbe Message
 typedef struct _Message {
-  SbeHeader sbe_header;  // bytes 0 to 7
+  UINT16 block_length;           // bytes 0 to 1
+  UINT16 template_id;            // bytes 2 to 3
+  UINT16 schema_id;              // bytes 4 to 5
+  UINT16 version;                // bytes 6 to 7
+  Payload(template_id) payload;
 } Message;
 
 // ---- Packet: Packet ----------------------------------------------------------

@@ -46,6 +46,29 @@
 // ---- Values ------------------------------------------------------------------
 
 // Transaction Code: 2 byte code
+#define TRANSACTION_CODE_BROADCAST_JOURNAL_VCT_MESSAGE 0x1965                            // Broadcast Journal Vct Message
+#define TRANSACTION_CODE_SECURITY_OPEN_PRICE_MESSAGE 0x177D                              // Security Open Price Message
+#define TRANSACTION_CODE_SECURITY_MASTER_CHANGE_MESSAGE 0x1C89                           // Security Master Change Message
+#define TRANSACTION_CODE_INSTRUMENT_MASTER_CHANGE_MESSAGE 0x1C9C                         // Instrument Master Change Message
+#define TRANSACTION_CODE_PARTICIPANT_MASTER_CHANGE_MESSAGE 0x1C8A                        // Participant Master Change Message
+#define TRANSACTION_CODE_SECURITY_STATUS_CHANGE_MESSAGE 0x1C98                           // Security Status Change Message
+#define TRANSACTION_CODE_MARKET_BY_ORDER_AND_MARKET_BY_PRICE_MESSAGE 0x1C20              // Market By Order And Market By Price Message
+#define TRANSACTION_CODE_ONLY_MARKET_BY_PRICE_MESSAGE 0x1C28                             // Only Market By Price Message
+#define TRANSACTION_CODE_ENHANCED_ONLY_MARKET_BY_PRICE_MESSAGE 0x4338                    // Enhanced Only Market By Price Message
+#define TRANSACTION_CODE_TICKER_AND_MARKET_INDEX_MESSAGE 0x1C22                          // Ticker And Market Index Message
+#define TRANSACTION_CODE_ENHANCED_TICKER_AND_MARKET_INDEX_MESSAGE 0x4332                 // Enhanced Ticker And Market Index Message
+#define TRANSACTION_CODE_MARKET_WATCH_ROUND_ROBIN_MESSAGE 0x1C21                         // Market Watch Round Robin Message
+#define TRANSACTION_CODE_ENHANCED_MARKET_WATCH_ROUND_ROBIN_MESSAGE 0x4331                // Enhanced Market Watch Round Robin Message
+#define TRANSACTION_CODE_INDICES_MESSAGE 0x1C27                                          // Indices Message
+#define TRANSACTION_CODE_INDUSTRY_INDEX_UPDATE_MESSAGE 0x1C23                            // Industry Index Update Message
+#define TRANSACTION_CODE_SPREAD_MARKET_BY_PRICE_DELTA_MESSAGE 0x1C2B                     // Spread Market By Price Delta Message
+#define TRANSACTION_CODE_ENHANCED_SPREAD_MARKET_BY_PRICE_DELTA_MESSAGE 0x433B            // Enhanced Spread Market By Price Delta Message
+#define TRANSACTION_CODE_ASSET_OPEN_INTEREST_MESSAGE 0x1BDA                              // Asset Open Interest Message
+#define TRANSACTION_CODE_ENHANCED_ASSET_OPEN_INTEREST_MESSAGE 0x42EA                     // Enhanced Asset Open Interest Message
+#define TRANSACTION_CODE_LIMIT_PRICE_PROTECTION_RANGE_MESSAGE 0x1C34                     // Limit Price Protection Range Message
+#define TRANSACTION_CODE_CAS_REFERENCE_PRICE_MESSAGE 0x1CAA                              // Cas Reference Price Message
+#define TRANSACTION_CODE_TURNOVER_EXCEEDED_MESSAGE 0x2332                                // Turnover Exceeded Message
+#define TRANSACTION_CODE_TURNOVER_EXCEEDED_MESSAGE_X2333 0x2333                          // Turnover Exceeded Message
 #define TRANSACTION_CODE_SIGN_ON_REQUEST_IN_MESSAGE 0x08FC                               // Sign On Request In Message
 #define TRANSACTION_CODE_SIGN_ON_REQUEST_OUT_MESSAGE 0x08FD                              // Sign On Request Out Message
 #define TRANSACTION_CODE_SIGN_OFF_REQUEST_OUT_MESSAGE 0x0911                             // Sign Off Request Out Message
@@ -477,6 +500,12 @@
 #define PL_MARKET_STATUS_AUCTION_PRE_OPEN_ENDED 0x0003  // Pre Open Ended
 #define PL_MARKET_STATUS_AUCTION_POSTCLOSE 0x0004       // Postclose
 
+// Market Type: 2 byte code
+#define MARKET_TYPE_NORMAL_MARKET 0x0001   // Normal Market
+#define MARKET_TYPE_ODD_LOT_MARKET 0x0002  // Odd Lot Market
+#define MARKET_TYPE_SPOT_MARKET 0x0003     // Spot Market
+#define MARKET_TYPE_AUCTION_MARKET 0x0004  // Auction Market
+
 // Participant Type: one byte code
 #define PARTICIPANT_TYPE_INITIATOR 0x49   // Initiator
 #define PARTICIPANT_TYPE_COMPETITOR 0x43  // Competitor
@@ -507,21 +536,26 @@
 #define REASON_CODE_EXERCISE_MODE_MISMATCH 0x001E  // Exercise Mode Mismatch
 
 // Book Type: 2 byte code
-#define BOOK_TYPE_REGULAR_LOT_ORDER 0x0001       // Regular Lot Order
-#define BOOK_TYPE_SPECIAL_TERMS_ORDER 0x0002     // Special Terms Order
-#define BOOK_TYPE_STOP_LOSS_OR_MIT_ORDER 0x0003  // Stop Loss Or Mit Order
-#define BOOK_TYPE_NEGOTIATED_ORDER 0x0004        // Negotiated Order
-#define BOOK_TYPE_ODD_LOT_ORDER 0x0005           // Odd Lot Order
-#define BOOK_TYPE_SPOT_ORDER 0x0006              // Spot Order
-#define BOOK_TYPE_AUCTION_ORDER 0x0007           // Auction Order
+#define BOOK_TYPE_REGULAR_LOT_ORDER 0x0001    // Regular Lot Order
+#define BOOK_TYPE_SPECIAL_TERMS_ORDER 0x0002  // Special Terms Order
+#define BOOK_TYPE_STOP_LOSS_MIT_ORDER 0x0003  // Stop Loss Mit Order
+#define BOOK_TYPE_NEGOTIATED_ORDER 0x0004     // Negotiated Order
+#define BOOK_TYPE_ODD_LOT_ORDER 0x0005        // Odd Lot Order
+#define BOOK_TYPE_SPOT_ORDER 0x0006           // Spot Order
+#define BOOK_TYPE_AUCTION_ORDER 0x0007        // Auction Order
 
 // Buy Sell Indicator: 2 byte code
 #define BUY_SELL_INDICATOR_BUY_ORDER 0x0001   // Buy Order
 #define BUY_SELL_INDICATOR_SELL_ORDER 0x0002  // Sell Order
 
 // Status: 2 byte code
-#define STATUS_END_OF_OUTAGE 0x0000    // End Of Outage
-#define STATUS_START_OF_OUTAGE 0x0001  // Start Of Outage
+#define STATUS_PRE_OPEN 0x0001                // Pre Open
+#define STATUS_OPEN 0x0002                    // Open
+#define STATUS_SUSPENDED 0x0003               // Suspended
+#define STATUS_PRE_OPEN_EXTENDED 0x0004       // Pre Open Extended
+#define STATUS_STOCK_OPEN_WITH_MARKET 0x0005  // Stock Open With Market
+#define STATUS_PRICE_DISCOVERY 0x0006         // Price Discovery
+#define STATUS_END_OF_OUTAGE 0x0000           // End Of Outage
 
 // Buy Sell: 2 byte code
 #define BUY_SELL_BUY_ORDER 0x0001   // Buy Order
@@ -677,14 +711,14 @@ typedef struct _UpdateLocalDatabaseTrailerMessage {
 
 // INNER_MESSAGE_HEADER
 typedef struct _InnerHeader {
-  UINT32BE inner_trader_id;         // bytes 0 to 3, signed, read here as unsigned
+  UINT32 inner_trader_id;           // bytes 0 to 3, signed, read here as unsigned
   UINT32BE inner_log_time;          // bytes 4 to 7, signed, read here as unsigned
   UINT8 inner_alpha_char[2];        // bytes 8 to 9
   UINT16BE inner_transaction_code;  // bytes 10 to 11, signed, read here as unsigned
   UINT16BE inner_error_code;        // bytes 12 to 13, signed, read here as unsigned
   UINT64BE inner_timestamp;         // bytes 14 to 21, signed, read here as unsigned
-  UINT8 inner_time_stamp_1[8];      // bytes 22 to 29
-  UINT8 inner_time_stamp_2[8];      // bytes 30 to 37
+  UINT64BE inner_time_stamp_1;      // bytes 22 to 29
+  UINT64BE inner_time_stamp_2;      // bytes 30 to 37
   UINT16BE inner_message_length;    // bytes 38 to 39, signed, read here as unsigned
 } InnerHeader;
 
@@ -699,28 +733,105 @@ typedef struct _UpdateLocalDatabaseDataMessage (UINT16 message_length) where (me
   LocalDatabaseData((((UINT32) message_length) - 80)) local_database_data[:byte-size-single-element-array (((UINT32) message_length) - 80)];
 } UpdateLocalDatabaseDataMessage;
 
-// MESSAGE_HEADER of the downloaded message
-typedef struct _DownloadHeader {
-  UINT16BE inner_transaction_code;  // bytes 0 to 1, signed, read here as unsigned
-  UINT32BE inner_log_time;          // bytes 2 to 5, signed, read here as unsigned
-  UINT8 inner_alpha_char[2];        // bytes 6 to 7
-  UINT32BE inner_trader_id;         // bytes 8 to 11, signed, read here as unsigned
-  UINT16BE inner_error_code;        // bytes 12 to 13, signed, read here as unsigned
-  UINT64BE inner_timestamp;         // bytes 14 to 21, signed, read here as unsigned
-  UINT8 inner_time_stamp_1[8];      // bytes 22 to 29
-  UINT8 inner_time_stamp_2[8];      // bytes 30 to 37
-  UINT16BE inner_message_length;    // bytes 38 to 39, signed, read here as unsigned
-} DownloadHeader;
+// Carries a general message broadcast to the trading terminals
+typedef struct _BroadcastJournalVctMessage {
+  UINT16BE branch_number;              // bytes 0 to 1, signed, read here as unsigned
+  UINT8 broker_number[5];              // bytes 2 to 6
+  UINT8 action_code[3];                // bytes 7 to 9
+  UINT16BE trader_work_station : 1;    // bytes 10 to 11
+  UINT16BE control_work_station : 1;   // bytes 10 to 11
+  UINT16BE tandem : 1;                 // bytes 10 to 11
+  UINT16BE journalling_required : 1;   // bytes 10 to 11
+  UINT16BE reserved_112 : 12;          // bytes 10 to 11
+  UINT8 reserved_26[26];               // bytes 12 to 37
+  UINT16BE broad_cast_message_length;  // bytes 38 to 39, signed, read here as unsigned
+  UINT8 broad_cast_message[239];       // bytes 40 to 278
+} BroadcastJournalVctMessage;
+
+// SEC_INFO
+typedef struct _SecInfo {
+  UINT8 instrument_name[6];  // bytes 0 to 5
+  UINT8 symbol[10];          // bytes 6 to 15
+  UINT8 series[2];           // bytes 16 to 17
+  UINT32BE expiry_date;      // bytes 18 to 21, signed, read here as unsigned
+  UINT32BE strike_price;     // bytes 22 to 25, signed, read here as unsigned
+  UINT8 option_type[2];      // bytes 26 to 27
+  UINT16BE ca_level;         // bytes 28 to 29, signed, read here as unsigned
+} SecInfo;
+
+// Turnover Vct Messages Body
+typedef struct _TurnoverVctMessagesBody {
+  UINT32BE token;                      // bytes 0 to 3, signed, read here as unsigned
+  SecInfo sec_info;                    // bytes 4 to 33
+  UINT16BE market_type;                // bytes 34 to 35, signed, read here as unsigned
+  UINT16BE trader_work_station : 1;    // bytes 36 to 37
+  UINT16BE control_work_station : 1;   // bytes 36 to 37
+  UINT16BE tandem : 1;                 // bytes 36 to 37
+  UINT16BE journalling_required : 1;   // bytes 36 to 37
+  UINT16BE reserved_112 : 12;          // bytes 36 to 37
+  UINT16BE broad_cast_message_length;  // bytes 38 to 39, signed, read here as unsigned
+  UINT8 broad_cast_message[239];       // bytes 40 to 278
+} TurnoverVctMessagesBody;
+
+// SEC_INFO: instrument name, symbol, series, expiry date, strike price, option type and corporate action level of the contract
+typedef struct _ReferencePriceContract {
+  UINT8 reference_price_instrument_name[6];  // bytes 0 to 5
+  UINT8 reference_price_symbol[10];          // bytes 6 to 15
+  UINT8 reference_price_series[2];           // bytes 16 to 17
+  UINT32 reference_price_expiry_date;        // bytes 18 to 21, signed, read here as unsigned
+  UINT32 reference_price_strike_price;       // bytes 22 to 25, signed, read here as unsigned
+  UINT8 reference_price_option_type[2];      // bytes 26 to 27
+  UINT16 reference_price_ca_level;           // bytes 28 to 29, signed, read here as unsigned
+} ReferencePriceContract;
+
+// TOKEN_AND_REF_PRICE: a contract, its token and its reference price
+typedef struct _ReferencePriceRecord {
+  ReferencePriceContract reference_price_contract;  // bytes 0 to 29
+  UINT32 reference_price_token;                     // bytes 30 to 33, signed, read here as unsigned
+  UINT32 reference_price_amount;                    // bytes 34 to 37, signed, read here as unsigned
+} ReferencePriceRecord;
+
+// BCAST_CAS_REF_PRICE as a downloaded record keeps it, little endian
+typedef struct _DownloadReferencePrice {
+  UINT16 reference_price_records;                                                                     // bytes 0 to 1, signed, read here as unsigned
+  ReferencePriceRecord reference_price_record[:byte-size (((UINT32) reference_price_records) * 38)];
+} DownloadReferencePrice;
+
+// Downloaded record body no structure reads, as it stands
+typedef struct _DownloadRecordBytes (UINT32 available) {
+  UINT8 download_payload[available];
+} DownloadRecordBytes;
+
+// Branch
+casetype _DownloadRecord (UINT16 selector, UINT32 available) {
+  switch (selector) {
+    case 0x1965: BroadcastJournalVctMessage broadcast_journal_vct_message;
+    case 0x196F: TurnoverVctMessagesBody turnover_vct_messages_body;
+    case 0x1979: TurnoverVctMessagesBody turnover_vct_messages_body_2;
+    case 0x1983: TurnoverVctMessagesBody turnover_vct_messages_body_3;
+    case 0x19AB: TurnoverVctMessagesBody turnover_vct_messages_body_4;
+    case 0x1CAA: DownloadReferencePrice download_reference_price;
+    default: DownloadRecordBytes(available) download_record_bytes;
+  }
+} DownloadRecord;
 
 // Downloaded record body selected by Inner Transaction Code
-typedef struct _MessageDownloadData (UINT32 available) {
-  UINT8 download_payload[available];
+typedef struct _MessageDownloadData (UINT16 inner_transaction_code, UINT32 available) {
+  DownloadRecord(inner_transaction_code, available) download_record[:byte-size-single-element-array available];
 } MessageDownloadData;
 
 // Carries one downloaded message wrapped in a second message header
 typedef struct _MessageRecordMessage (UINT16 message_length) where (message_length >= 80) {
-  DownloadHeader download_header;                                                                                                                 // bytes 0 to 39
-  MessageDownloadData((((UINT32) message_length) - 80)) message_download_data[:byte-size-single-element-array (((UINT32) message_length) - 80)];
+  UINT16BE inner_transaction_code;                                                                                                                                        // bytes 0 to 1, signed, read here as unsigned
+  UINT32BE inner_log_time;                                                                                                                                                // bytes 2 to 5, signed, read here as unsigned
+  UINT8 inner_alpha_char[2];                                                                                                                                              // bytes 6 to 7
+  UINT32 inner_trader_id;                                                                                                                                                 // bytes 8 to 11, signed, read here as unsigned
+  UINT16BE inner_error_code;                                                                                                                                              // bytes 12 to 13, signed, read here as unsigned
+  UINT64BE inner_timestamp;                                                                                                                                               // bytes 14 to 21, signed, read here as unsigned
+  UINT64BE inner_time_stamp_1;                                                                                                                                            // bytes 22 to 29
+  UINT64BE inner_time_stamp_2;                                                                                                                                            // bytes 30 to 37
+  UINT16BE inner_message_length;                                                                                                                                          // bytes 38 to 39, signed, read here as unsigned
+  MessageDownloadData(inner_transaction_code, (((UINT32) message_length) - 80)) message_download_data[:byte-size-single-element-array (((UINT32) message_length) - 80)];
 } MessageRecordMessage;
 
 // CONTRACT_DESC
@@ -1448,8 +1559,8 @@ typedef struct _ServerMessage {
   UINT32BE trader_id;                                                                                                                                                                 // bytes 8 to 11, signed, read here as unsigned
   UINT16BE error_code;                                                                                                                                                                // bytes 12 to 13, signed, read here as unsigned
   UINT64BE header_timestamp;                                                                                                                                                          // bytes 14 to 21, signed, read here as unsigned
-  UINT8 time_stamp_1[8];                                                                                                                                                              // bytes 22 to 29
-  UINT8 time_stamp_2[8];                                                                                                                                                              // bytes 30 to 37
+  UINT64BE time_stamp_1;                                                                                                                                                              // bytes 22 to 29
+  UINT64BE time_stamp_2;                                                                                                                                                              // bytes 30 to 37
   UINT16BE message_length { message_length >= 40 };                                                                                                                                   // bytes 38 to 39, signed, read here as unsigned
   ServerMessagePayload(transaction_code, message_length, (((UINT32) message_length) - 40)) server_message_payload[:byte-size-single-element-array (((UINT32) message_length) - 40)];
 } ServerMessage;
