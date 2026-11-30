@@ -564,7 +564,7 @@ typedef struct _OrderStatusReportMessage {
   UINT16BE leaves_qty;
   UINT16BE before_qty;
   UINT8 both_leg_sides[2];
-  UINT32BE leg_px[:byte-size 8];
+  UINT32BE both_leg_pxs[:byte-size 8];
   UINT16BE both_leg_qtys[:byte-size 4];
   OrgTransTimeMsgTime org_trans_time_msg_time;
   OrgTransTimeMsgTime transact_time_msg_time;
@@ -622,7 +622,7 @@ typedef struct _OrderStatusReportLongFormatMessage {
   UINT16BE leaves_qty;
   UINT16BE before_qty;
   UINT8 both_leg_sides[2];
-  UINT32BE leg_px[:byte-size 8];
+  UINT32BE both_leg_pxs[:byte-size 8];
   UINT16BE both_leg_qtys[:byte-size 4];
   OrgTransTimeMsgTime org_trans_time_msg_time;
   OrgTransTimeMsgTime transact_time_msg_time;
@@ -654,44 +654,44 @@ typedef struct _SymbolTxtX {
   UINT8 prod_id[20];  // bytes 0 to 19
 } SymbolTxtX;
 
-// One leg of a multi leg FLEX order whose product is named by a numeric product serial number
-typedef struct _LegEntryNum {
+// One leg of a multi leg FLEX order status report whose product is named by a numeric product serial number
+typedef struct _LegReportNum {
   SymbolNumX leg_sym_symbol_num_x;  // bytes 0 to 3
   UINT8 leg_side;                   // byte 4
-  UINT16BE leg_qty;                 // bytes 5 to 6
-} LegEntryNum;
+  UINT32BE leg_px;                  // bytes 5 to 8, signed, read here as unsigned
+  UINT16BE leg_qty;                 // bytes 9 to 10
+} LegReportNum;
 
-// Multi leg FLEX product named by numeric product serial numbers, which section 2.17.1 lays out as a number of legs, the multi leg order code and one block per leg
-typedef struct _MultiLegNum {
-  UINT8 no_leg;                                                   // byte 0
-  UINT8 comb_op;                                                  // byte 1
-  LegEntryNum leg_entry_num[:byte-size (((UINT32) no_leg) * 7)];
-} MultiLegNum;
+// Multi leg FLEX product of an order status report, named by numeric product serial numbers, which section 2.18.1 lays out as the multi leg order code and one block per leg, NoLeg standing ahead of it in the report
+typedef struct _MultiLegReportNum (UINT8 no_leg) {
+  UINT8 comb_op;                                                     // byte 0
+  LegReportNum leg_report_num[:byte-size (((UINT32) no_leg) * 11)];
+} MultiLegReportNum;
 
-// One leg of a multi leg FLEX order whose product is named by a textual product symbol
-typedef struct _LegEntryTxt {
+// One leg of a multi leg FLEX order status report whose product is named by a textual product symbol
+typedef struct _LegReportTxt {
   SymbolTxtX leg_sym_symbol_txt_x;  // bytes 0 to 19
   UINT8 leg_side;                   // byte 20
-  UINT16BE leg_qty;                 // bytes 21 to 22
-} LegEntryTxt;
+  UINT32BE leg_px;                  // bytes 21 to 24, signed, read here as unsigned
+  UINT16BE leg_qty;                 // bytes 25 to 26
+} LegReportTxt;
 
-// Multi leg FLEX product named by textual product symbols, which section 2.17.1 lays out as a number of legs, the multi leg order code and one block per leg
-typedef struct _MultiLegTxt {
-  UINT8 no_leg;                                                    // byte 0
-  UINT8 comb_op;                                                   // byte 1
-  LegEntryTxt leg_entry_txt[:byte-size (((UINT32) no_leg) * 23)];
-} MultiLegTxt;
+// Multi leg FLEX product of an order status report, named by textual product symbols, which section 2.18.1 lays out as the multi leg order code and one block per leg, NoLeg standing ahead of it in the report
+typedef struct _MultiLegReportTxt (UINT8 no_leg) {
+  UINT8 comb_op;                                                     // byte 0
+  LegReportTxt leg_report_txt[:byte-size (((UINT32) no_leg) * 27)];
+} MultiLegReportTxt;
 
 // Branch
-casetype _SymFlexProductX (UINT8 selector, UINT32 available) {
+casetype _SymFlexReportProductX (UINT8 selector, UINT8 no_leg, UINT32 available) {
   switch (selector) {
     case 0x01: SymbolNumX symbol_num_x;
     case 0x02: SymbolTxtX symbol_txt_x;
-    case 0x03: MultiLegNum multi_leg_num;
-    case 0x04: MultiLegTxt multi_leg_txt;
+    case 0x03: MultiLegReportNum(no_leg) multi_leg_report_num;
+    case 0x04: MultiLegReportTxt(no_leg) multi_leg_report_txt;
     default: UINT8 unknown[available];
   }
-} SymFlexProductX;
+} SymFlexReportProductX;
 
 // Tmp Expanded Time Format, the seconds since the epoch and the billionth of a second, which the FLEX reports carry in place of msg_time
 typedef struct _OrgTransTimeMsgTimeX {
@@ -701,20 +701,20 @@ typedef struct _OrgTransTimeMsgTimeX {
 
 // FLEX Order status report, with which Taifex answers a FLEX order input and reports each execution against it, and which is not reported if the L20 version is 0.
 typedef struct _FlexOrderStatusReportMessage (UINT32 available) where (available >= 110) {
-  UINT8 msg_type_ext;                                                                                                      // byte 0
-  UINT8 preserve;                                                                                                          // byte 1
-  UINT32BE msg_time_ns;                                                                                                    // bytes 2 to 5
-  UINT8 part_id;                                                                                                           // byte 6
-  UINT8 no_leg;                                                                                                            // byte 7
-  UINT16BE wide_status_code;                                                                                               // bytes 8 to 9
-  UINT8 exec_type;                                                                                                         // byte 10
-  UINT16BE cm_id;                                                                                                          // bytes 11 to 12
-  UINT16BE fcm_id;                                                                                                         // bytes 13 to 14
-  UINT8 order_no[5];                                                                                                       // bytes 15 to 19
-  UINT32BE ord_id;                                                                                                         // bytes 20 to 23
-  UINT8 user_define[8];                                                                                                    // bytes 24 to 31
-  SymFlexProductX(msg_type_ext, (available - 110)) sym_flex_product_x[:byte-size-single-element-array (available - 110)];
-  UINT32BE price;                                                                                                          // signed, read here as unsigned
+  UINT8 msg_type_ext;                                                                                                                           // byte 0
+  UINT8 preserve;                                                                                                                               // byte 1
+  UINT32BE msg_time_ns;                                                                                                                         // bytes 2 to 5
+  UINT8 part_id;                                                                                                                                // byte 6
+  UINT8 no_leg;                                                                                                                                 // byte 7
+  UINT16BE wide_status_code;                                                                                                                    // bytes 8 to 9
+  UINT8 exec_type;                                                                                                                              // byte 10
+  UINT16BE cm_id;                                                                                                                               // bytes 11 to 12
+  UINT16BE fcm_id;                                                                                                                              // bytes 13 to 14
+  UINT8 order_no[5];                                                                                                                            // bytes 15 to 19
+  UINT32BE ord_id;                                                                                                                              // bytes 20 to 23
+  UINT8 user_define[8];                                                                                                                         // bytes 24 to 31
+  SymFlexReportProductX(msg_type_ext, no_leg, (available - 110)) sym_flex_report_product_x[:byte-size-single-element-array (available - 110)];
+  UINT32BE price;                                                                                                                               // signed, read here as unsigned
   UINT16BE qty;
   UINT32BE investor_acno;
   UINT8 investor_flag;
@@ -722,9 +722,9 @@ typedef struct _FlexOrderStatusReportMessage (UINT32 available) where (available
   UINT8 ord_type;
   UINT8 time_in_force;
   UINT8 position_effect;
-  UINT32BE last_px;                                                                                                        // signed, read here as unsigned
+  UINT32BE last_px;                                                                                                                             // signed, read here as unsigned
   UINT16BE last_qty;
-  UINT64BE px_subtotal;                                                                                                    // signed, read here as unsigned
+  UINT64BE px_subtotal;                                                                                                                         // signed, read here as unsigned
   UINT16BE cum_qty;
   UINT16BE leaves_qty;
   UINT16BE before_qty;

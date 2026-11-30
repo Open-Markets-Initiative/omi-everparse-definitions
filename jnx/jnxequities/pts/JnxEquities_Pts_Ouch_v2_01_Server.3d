@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------
-// EverParse 3d definition for: Jnx JnxBonds Pts Ouch v2.01
+// EverParse 3d definition for: Jnx JnxEquities Pts Ouch v2.01
 //
 // Protocol:
 //   Organization: Japannext Securities
@@ -7,7 +7,7 @@
 //   Encoding: Ouch
 //   Version: 2.01
 //   Date: 1/16/2026
-//   Specification: JNX_OUCH_Trading_Specification_Bonds_2.01.pdf
+//   Specification: JNX_OUCH_Trading_Specification_Equities_2.01.pdf
 //
 // Script:
 //   Generator: 1.0.0.0
@@ -41,7 +41,7 @@
 // A field the protocol lists values for names them as constants, which document the codes and
 // do not constrain them: a code the document does not list is still accepted.
 //
-// Verify and write the validators: everparse.sh --odir out JnxBonds_Pts_v2_01_Server.3d
+// Verify and write the validators: everparse.sh --odir out JnxEquities_Pts_Ouch_v2_01_Server.3d
 
 // ---- Values ------------------------------------------------------------------
 
@@ -58,21 +58,23 @@
 #define REJECT_REASON_CODE_SESSION_NOT_AVAILABLE 0x53  // Session Not Available
 
 // Sequenced Message Type: one byte code
-#define SEQUENCED_MESSAGE_TYPE_SYSTEM_EVENT_MESSAGE 0x53                       // System Event Message
-#define SEQUENCED_MESSAGE_TYPE_ORDER_ACCEPTED_MESSAGE 0x41                     // Order Accepted Message
-#define SEQUENCED_MESSAGE_TYPE_ORDER_REPLACED_MESSAGE 0x55                     // Order Replaced Message
-#define SEQUENCED_MESSAGE_TYPE_ORDER_CANCELED_MESSAGE 0x43                     // Order Canceled Message
-#define SEQUENCED_MESSAGE_TYPE_ORDER_AIQ_CANCELED_MESSAGE 0x44                 // Order Aiq Canceled Message
-#define SEQUENCED_MESSAGE_TYPE_ORDER_EXECUTED_WITH_COUNTER_PARTY_MESSAGE 0x45  // Order Executed With Counter Party Message
-#define SEQUENCED_MESSAGE_TYPE_ORDER_REJECTED_MESSAGE 0x4A                     // Order Rejected Message
+#define SEQUENCED_MESSAGE_TYPE_SYSTEM_EVENT_MESSAGE 0x53        // System Event Message
+#define SEQUENCED_MESSAGE_TYPE_ORDER_ACCEPTED_MESSAGE 0x41      // Order Accepted Message
+#define SEQUENCED_MESSAGE_TYPE_ORDER_REPLACED_MESSAGE 0x55      // Order Replaced Message
+#define SEQUENCED_MESSAGE_TYPE_ORDER_CANCELED_MESSAGE 0x43      // Order Canceled Message
+#define SEQUENCED_MESSAGE_TYPE_ORDER_AIQ_CANCELED_MESSAGE 0x44  // Order Aiq Canceled Message
+#define SEQUENCED_MESSAGE_TYPE_ORDER_EXECUTED_MESSAGE 0x45      // Order Executed Message
+#define SEQUENCED_MESSAGE_TYPE_ORDER_REJECTED_MESSAGE 0x4A      // Order Rejected Message
 
 // System Event: one byte code
 #define SYSTEM_EVENT_START_OF_DAY 0x53  // Start Of Day
 #define SYSTEM_EVENT_END_OF_DAY 0x45    // End Of Day
 
 // Buy Sell Indicator: one byte code
-#define BUY_SELL_INDICATOR_BUY 0x42   // Buy
-#define BUY_SELL_INDICATOR_SELL 0x53  // Sell
+#define BUY_SELL_INDICATOR_BUY 0x42                // Buy
+#define BUY_SELL_INDICATOR_SELL 0x53               // Sell
+#define BUY_SELL_INDICATOR_SHORT_SELL 0x54         // Short Sell
+#define BUY_SELL_INDICATOR_SHORT_SELL_EXEMPT 0x45  // Short Sell Exempt
 
 // Time In Force: 4 byte code
 #define TIME_IN_FORCE_IMMEDIATE 0x00000000  // Immediate
@@ -98,7 +100,11 @@
 #define ORDER_CLASSIFICATION_HFT_OTHER_STRATEGY 0x36          // Hft Other Strategy
 
 // Cash Margin Type: one byte code
-#define CASH_MARGIN_TYPE_CASH 0x31  // Cash
+#define CASH_MARGIN_TYPE_CASH 0x31                       // Cash
+#define CASH_MARGIN_TYPE_MARGIN_OPEN_NEGOTIABLE 0x32     // Margin Open Negotiable
+#define CASH_MARGIN_TYPE_MARGIN_CLOSE_NEGOTIABLE 0x33    // Margin Close Negotiable
+#define CASH_MARGIN_TYPE_MARGIN_OPEN_STANDARDIZED 0x34   // Margin Open Standardized
+#define CASH_MARGIN_TYPE_MARGIN_CLOSE_STANDARDIZED 0x35  // Margin Close Standardized
 
 // Order Canceled Reason: one byte code
 #define ORDER_CANCELED_REASON_USER_REQUESTED_CANCEL 0x55                            // User Requested Cancel
@@ -111,6 +117,8 @@
 #define ORDER_CANCELED_REASON_INVALID_MINIMUM_QUANTITY 0x4E                         // Invalid Minimum Quantity
 #define ORDER_CANCELED_REASON_INVALID_ORDER_TYPE 0x59                               // Invalid Order Type
 #define ORDER_CANCELED_REASON_INVALID_DISPLAY_TYPE 0x44                             // Invalid Display Type
+#define ORDER_CANCELED_REASON_EXCEEDED_ORDER_VALUE_LIMIT 0x56                       // Exceeded Order Value Limit
+#define ORDER_CANCELED_REASON_SHORT_SELL_ORDER_RESTRICTION 0x69                     // Short Sell Order Restriction
 #define ORDER_CANCELED_REASON_ORDER_NOT_ALLOWED_AT_THIS_TIME 0x52                   // Order Not Allowed At This Time
 #define ORDER_CANCELED_REASON_FLOW_CONTROL_THROTTLED 0x46                           // Flow Control Throttled
 #define ORDER_CANCELED_REASON_MARGIN_ORDER_CANCELED_DUE_TO_MARGIN_RESTRICTION 0x47  // Margin Order Canceled Due To Margin Restriction
@@ -128,6 +136,8 @@
 #define ORDER_REJECTED_REASON_INVALID_MINIMUM_QUANTITY 0x4E                     // Invalid Minimum Quantity
 #define ORDER_REJECTED_REASON_INVALID_ORDER_TYPE 0x59                           // Invalid Order Type
 #define ORDER_REJECTED_REASON_INVALID_DISPLAY_TYPE 0x44                         // Invalid Display Type
+#define ORDER_REJECTED_REASON_EXCEEDED_ORDER_VALUE_LIMIT 0x56                   // Exceeded Order Value Limit
+#define ORDER_REJECTED_REASON_SHORT_SELL_ORDER_RESTRICTION 0x69                 // Short Sell Order Restriction
 #define ORDER_REJECTED_REASON_ORDER_NOT_ALLOWED_AT_THIS_TIME 0x52               // Order Not Allowed At This Time
 #define ORDER_REJECTED_REASON_FLOW_CONTROL_THROTTLED 0x46                       // Flow Control Throttled
 #define ORDER_REJECTED_REASON_INVALID_MARGIN_SPECIFICATION 0x47                 // Invalid Margin Specification
@@ -166,9 +176,9 @@ typedef struct _OrderAcceptedMessage {
   UINT8 client_reference[10];  // bytes 12 to 21
   UINT8 buy_sell_indicator;    // byte 22
   UINT32BE quantity;           // bytes 23 to 26
-  UINT32BE orderbook_id;       // bytes 27 to 30
+  UINT8 orderbook_id[4];       // bytes 27 to 30
   UINT8 group[4];              // bytes 31 to 34
-  UINT32BE price;              // bytes 35 to 38, signed, read here as unsigned
+  UINT32BE price;              // bytes 35 to 38
   UINT32BE time_in_force;      // bytes 39 to 42
   UINT32BE firm_id;            // bytes 43 to 46
   UINT8 display;               // byte 47
@@ -186,9 +196,9 @@ typedef struct _OrderReplacedMessage {
   UINT32BE replacement_order_token;  // bytes 8 to 11
   UINT8 buy_sell_indicator;          // byte 12
   UINT32BE quantity;                 // bytes 13 to 16
-  UINT32BE orderbook_id;             // bytes 17 to 20
+  UINT8 orderbook_id[4];             // bytes 17 to 20
   UINT8 group[4];                    // bytes 21 to 24
-  UINT32BE price;                    // bytes 25 to 28, signed, read here as unsigned
+  UINT32BE price;                    // bytes 25 to 28
   UINT32BE time_in_force;            // bytes 29 to 32
   UINT8 display;                     // byte 33
   UINT64BE order_number;             // bytes 34 to 41
@@ -212,20 +222,19 @@ typedef struct _OrderAiqCanceledMessage {
   UINT32BE decrement_quantity;               // bytes 12 to 15
   UINT8 order_canceled_reason;               // byte 16
   UINT32BE quantity_prevented_from_trading;  // bytes 17 to 20
-  UINT32BE execution_price;                  // bytes 21 to 24, signed, read here as unsigned
+  UINT32BE execution_price;                  // bytes 21 to 24
   UINT8 liquidity_indicator;                 // byte 25
 } OrderAiqCanceledMessage;
 
-// An Order Executed with Counter Party Message denotes that all or part of an order has been executed
-typedef struct _OrderExecutedWithCounterPartyMessage {
+// An Order Executed Message denotes that all or part of an order has been executed
+typedef struct _OrderExecutedMessage {
   UINT64BE timestamp;          // bytes 0 to 7
   UINT32BE order_token;        // bytes 8 to 11
   UINT32BE executed_quantity;  // bytes 12 to 15
-  UINT32BE execution_price;    // bytes 16 to 19, signed, read here as unsigned
+  UINT32BE execution_price;    // bytes 16 to 19
   UINT8 liquidity_indicator;   // byte 20
-  UINT8 counter_party[12];     // bytes 21 to 32
-  UINT64BE match_number;       // bytes 33 to 40
-} OrderExecutedWithCounterPartyMessage;
+  UINT64BE match_number;       // bytes 21 to 28
+} OrderExecutedMessage;
 
 // An Order Rejected Message may be sent in response to an Enter Order Message if the order cannot be accepted
 typedef struct _OrderRejectedMessage {
@@ -242,7 +251,7 @@ casetype _SequencedMessage (UINT8 selector, UINT32 available) {
     case 0x55: OrderReplacedMessage order_replaced_message;
     case 0x43: OrderCanceledMessage order_canceled_message;
     case 0x44: OrderAiqCanceledMessage order_aiq_canceled_message;
-    case 0x45: OrderExecutedWithCounterPartyMessage order_executed_with_counter_party_message;
+    case 0x45: OrderExecutedMessage order_executed_message;
     case 0x4A: OrderRejectedMessage order_rejected_message;
     default: UINT8 unknown[available];
   }

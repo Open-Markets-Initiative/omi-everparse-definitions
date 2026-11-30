@@ -62,6 +62,7 @@
 #define MESSAGE_TYPE_TRADE_SHORT_MESSAGE 0x2B                   // Trade Short Message
 #define MESSAGE_TYPE_TRADE_EXTENDED_MESSAGE 0x32                // Trade Extended Message
 #define MESSAGE_TYPE_TRADE_UNKNOWN_SYMBOL_MESSAGE 0x35          // Trade Unknown Symbol Message
+#define MESSAGE_TYPE_TRADE_BREAK_MESSAGE 0x2C                   // Trade Break Message
 #define MESSAGE_TYPE_END_OF_SESSION 0x2D                        // End Of Session
 #define MESSAGE_TYPE_TRANSACTION_BEGIN_MESSAGE 0xBC             // Transaction Begin Message
 #define MESSAGE_TYPE_TRANSACTION_END_MESSAGE 0xBD               // Transaction End Message
@@ -346,16 +347,16 @@ typedef struct _OrderExecutedAtPriceSizeMessage {
 
 // Reduce Size messages are sent when a visible order on the Cboe book is partially reduced.
 typedef struct _ReduceSizeLongMessage {
-  UINT32 time_offset;           // bytes 0 to 3
-  UINT64 order_id;              // bytes 4 to 11
-  UINT32 canceled_shares_long;  // bytes 12 to 15
+  UINT32 time_offset;            // bytes 0 to 3
+  UINT64 order_id;               // bytes 4 to 11
+  UINT32 cancelled_shares_long;  // bytes 12 to 15
 } ReduceSizeLongMessage;
 
 // Reduce Size messages are sent when a visible order on the Cboe book is partially reduced
 typedef struct _ReduceSizeShortMessage {
-  UINT32 time_offset;            // bytes 0 to 3
-  UINT64 order_id;               // bytes 4 to 11
-  UINT16 canceled_shares_short;  // bytes 12 to 13
+  UINT32 time_offset;             // bytes 0 to 3
+  UINT64 order_id;                // bytes 4 to 11
+  UINT16 cancelled_shares_short;  // bytes 12 to 13
 } ReduceSizeShortMessage;
 
 // The Modify Order message is sent whenever an open order is visibly modified. The Order Id refers to the Order Id of the original Add Order message.
@@ -374,7 +375,7 @@ typedef struct _ModifyOrderShortMessage {
   UINT16 price_short;   // bytes 14 to 15
 } ModifyOrderShortMessage;
 
-// The Delete Order message is sent whenever an open order is completely canceled. The Order Id refers to the Order Id of the original Add Order message.
+// The Delete Order message is sent whenever an open order is completely cancelled. The Order Id refers to the Order Id of the original Add Order message.
 typedef struct _DeleteOrderMessage {
   UINT32 time_offset;  // bytes 0 to 3
   UINT64 order_id;     // bytes 4 to 11
@@ -458,6 +459,12 @@ typedef struct _TradeUnknownSymbolMessage {
   UINT8 cboe_trade_flags;                   // byte 55
   ExtendedTradeFlags extended_trade_flags;  // bytes 56 to 69
 } TradeUnknownSymbolMessage;
+
+// Trade Break. Laid out by the Trade Break message example (Appendix): 14 bytes, Time Offset then Execution Id
+typedef struct _TradeBreakMessage {
+  UINT32 time_offset;   // bytes 0 to 3
+  UINT64 execution_id;  // bytes 4 to 11
+} TradeBreakMessage;
 
 // The End of Session message is sent for each unit when the unit shuts down
 typedef struct _EndOfSession {
@@ -546,6 +553,7 @@ casetype _Payload (UINT8 selector, UINT32 available) {
     case 0x2B: TradeShortMessage trade_short_message;
     case 0x32: TradeExtendedMessage trade_extended_message;
     case 0x35: TradeUnknownSymbolMessage trade_unknown_symbol_message;
+    case 0x2C: TradeBreakMessage trade_break_message;
     case 0x2D: EndOfSession end_of_session;
     case 0xBC: TransactionBeginMessage transaction_begin_message;
     case 0xBD: TransactionEndMessage transaction_end_message;

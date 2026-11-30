@@ -338,9 +338,9 @@ casetype _Payload (UINT8 selector, UINT32 available) {
 // Each individual message has a length, a stream id, a message type, and an application payload.
 typedef struct _UdpSequencedMessage (mutable UINT32 * tally) {
   unit counted {:on-success var counted_so_far = *tally; if (counted_so_far < 4294967295) { *tally = counted_so_far + 1; return true; } else { return false; } };
-  UINT16 message_length { message_length >= 2 };                                                                                                                   // bytes 0 to 1
-  UINT8 stream_id;                                                                                                                                                 // byte 2
-  UINT8 message_type;                                                                                                                                              // byte 3
+  UINT16 message_length { message_length >= 2 };                                                                                                                   // bytes 0 to 1, signed, read here as unsigned
+  UINT8 stream_id;                                                                                                                                                 // byte 2, signed, read here as unsigned
+  UINT8 message_type;                                                                                                                                              // byte 3, signed, read here as unsigned
   Payload(message_type, (((UINT32) message_length) - 2)) payload[:byte-size-single-element-array (((UINT32) message_length) - 2)];
 } UdpSequencedMessage;
 
@@ -348,10 +348,10 @@ typedef struct _UdpSequencedMessage (mutable UINT32 * tally) {
 
 // Rake Udp Packet: UdpHeader followed by MessageCount UdpSequencedMessage(s)
 entrypoint typedef struct _Packet (UINT32 available, mutable UINT32 * tally) where (available >= 19) {
-  UINT64 session;                                                                                                                         // bytes 0 to 7
-  UINT64 sequence;                                                                                                                        // bytes 8 to 15
-  UINT16 message_count;                                                                                                                   // bytes 16 to 17
-  UINT8 packet_type;                                                                                                                      // byte 18
+  UINT64 session;                                                                                                                         // bytes 0 to 7, signed, read here as unsigned
+  UINT64 sequence;                                                                                                                        // bytes 8 to 15, signed, read here as unsigned
+  UINT16 message_count;                                                                                                                   // bytes 16 to 17, signed, read here as unsigned
+  UINT8 packet_type;                                                                                                                      // byte 18, signed, read here as unsigned
   unit udp_sequenced_message_tally_start {:on-success *tally = 0; return true; };
   UdpSequencedMessage(tally) udp_sequenced_message[:byte-size (available - 19)];
   unit udp_sequenced_message_tally_check {:on-success var counted_so_far = *tally; return counted_so_far == ((UINT32) message_count); };
