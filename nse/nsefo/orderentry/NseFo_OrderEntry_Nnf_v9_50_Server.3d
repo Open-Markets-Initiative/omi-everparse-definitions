@@ -548,14 +548,9 @@
 #define BUY_SELL_INDICATOR_BUY_ORDER 0x0001   // Buy Order
 #define BUY_SELL_INDICATOR_SELL_ORDER 0x0002  // Sell Order
 
-// Status: 2 byte code
-#define STATUS_PRE_OPEN 0x0001                // Pre Open
-#define STATUS_OPEN 0x0002                    // Open
-#define STATUS_SUSPENDED 0x0003               // Suspended
-#define STATUS_PRE_OPEN_EXTENDED 0x0004       // Pre Open Extended
-#define STATUS_STOCK_OPEN_WITH_MARKET 0x0005  // Stock Open With Market
-#define STATUS_PRICE_DISCOVERY 0x0006         // Price Discovery
-#define STATUS_END_OF_OUTAGE 0x0000           // End Of Outage
+// Outage Status: 2 byte code
+#define OUTAGE_STATUS_END_OF_OUTAGE 0x0000    // End Of Outage
+#define OUTAGE_STATUS_START_OF_OUTAGE 0x0001  // Start Of Outage
 
 // Buy Sell: 2 byte code
 #define BUY_SELL_BUY_ORDER 0x0001   // Buy Order
@@ -797,6 +792,12 @@ typedef struct _DownloadReferencePrice {
   ReferencePriceRecord reference_price_record[:byte-size (((UINT32) reference_price_records) * 38)];
 } DownloadReferencePrice;
 
+// Downloaded sign on or sign off response: the trader's User Id, then the host's record as it stands
+typedef struct _DownloadLogonRecord (UINT32 available) where (available >= 4) {
+  UINT32 download_user_id;                        // bytes 0 to 3, signed, read here as unsigned
+  UINT8 download_logon_payload[(available - 4)];
+} DownloadLogonRecord;
+
 // Downloaded record body no structure reads, as it stands
 typedef struct _DownloadRecordBytes (UINT32 available) {
   UINT8 download_payload[available];
@@ -811,6 +812,8 @@ casetype _DownloadRecord (UINT16 selector, UINT32 available) {
     case 0x1983: TurnoverVctMessagesBody turnover_vct_messages_body_3;
     case 0x19AB: TurnoverVctMessagesBody turnover_vct_messages_body_4;
     case 0x1CAA: DownloadReferencePrice download_reference_price;
+    case 0x08FD: DownloadLogonRecord(available) download_logon_record;
+    case 0x0911: DownloadLogonRecord(available) download_logon_record_2;
     default: DownloadRecordBytes(available) download_record_bytes;
   }
 } DownloadRecord;
@@ -1305,7 +1308,7 @@ typedef struct _BoxSignOnRequestOutMessage {
 // Signals the start or end of an outage on one or all matching engine streams
 typedef struct _ContingencyBroadcastMessage {
   UINT16BE stream_number;   // bytes 0 to 1, signed, read here as unsigned
-  UINT16BE status;          // bytes 2 to 3, signed, read here as unsigned
+  UINT16BE outage_status;   // bytes 2 to 3, signed, read here as unsigned
   UINT8 reserved_200[200];  // bytes 4 to 203
 } ContingencyBroadcastMessage;
 
