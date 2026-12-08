@@ -117,6 +117,11 @@
 #define TRANSACTION_CODE_SYSTEM_INFORMATION_REQUEST_MESSAGE 0x0640                       // System Information Request Message
 #define TRANSACTION_CODE_SECURE_BOX_REGISTRATION_RESPONSE_MESSAGE 0x59E1                 // Secure Box Registration Response Message
 #define TRANSACTION_CODE_UPDATE_LOCAL_DATABASE_DATA_MESSAGE 0x1C88                       // Update Local Database Data Message
+#define TRANSACTION_CODE_SIGN_OFF_REQUEST_MESSAGE 0x0910                                 // Sign Off Request Message
+#define TRANSACTION_CODE_CONTINGENCY_BROADCAST_MESSAGE 0x14AE                            // Contingency Broadcast Message
+#define TRANSACTION_CODE_MARKET_STATISTICS_REPORT_MESSAGE 0x4719                         // Market Statistics Report Message
+#define TRANSACTION_CODE_MARKET_INDEX_REPORT_MESSAGE 0x072C                              // Market Index Report Message
+#define TRANSACTION_CODE_HEARTBEAT_MESSAGE 0x5BD2                                        // Heartbeat Message
 
 // Auction Status: 2 byte code
 #define AUCTION_STATUS_AUCTION_PENDING_APPROVAL 0x0001  // Auction Pending Approval
@@ -151,6 +156,21 @@
 #define MARKET_TYPE_AUCTION_MARKET 0x0004         // Auction Market
 #define MARKET_TYPE_CALL_AUCTION_1_MARKET 0x0005  // Call Auction 1 Market
 #define MARKET_TYPE_CALL_AUCTION_2_MARKET 0x0006  // Call Auction 2 Market
+
+// Outage Status: 2 byte code
+#define OUTAGE_STATUS_END_OF_OUTAGE 0x0000    // End Of Outage
+#define OUTAGE_STATUS_START_OF_OUTAGE 0x0001  // Start Of Outage
+
+// Message Type: one byte code
+#define MESSAGE_TYPE_HEADER 0x48       // Header
+#define MESSAGE_TYPE_REPORT_DATA 0x52  // Report Data
+#define MESSAGE_TYPE_DATA 0x44         // Data
+#define MESSAGE_TYPE_TRAILER 0x54      // Trailer
+
+// Msg Type: one byte code
+#define MSG_TYPE_HEADER 0x48   // Header
+#define MSG_TYPE_REPORT 0x52   // Report
+#define MSG_TYPE_TRAILER 0x54  // Trailer
 
 // ---- Types -------------------------------------------------------------------
 
@@ -729,6 +749,106 @@ typedef struct _UpdateLocalDatabaseDataMessage (UINT16 message_length) {
   LocalDatabaseData(((UINT32) message_length)) local_database_data[:byte-size-single-element-array ((UINT32) message_length)];
 } UpdateLocalDatabaseDataMessage;
 
+// Signals the start or end of an outage on one or all matching engine streams
+typedef struct _ContingencyBroadcastMessage {
+  UINT16BE stream_number;   // bytes 0 to 1, signed, read here as unsigned
+  UINT16BE outage_status;   // bytes 2 to 3, signed, read here as unsigned
+  UINT8 reserved_200[200];  // bytes 4 to 203
+} ContingencyBroadcastMessage;
+
+// Report Header Body
+typedef struct _ReportHeaderBody {
+  UINT32BE report_date;           // bytes 0 to 3, signed, read here as unsigned
+  UINT16BE user_type;             // bytes 4 to 5, signed, read here as unsigned
+  UINT8 broker_id[5];             // bytes 6 to 10
+  UINT8 broker_name_char_25[25];  // bytes 11 to 35
+  UINT16BE trader_number;         // bytes 36 to 37, signed, read here as unsigned
+  UINT8 trader_name[26];          // bytes 38 to 63
+} ReportHeaderBody;
+
+// MARKET STATISTICS DATA
+typedef struct _MarketStatisticsData {
+  SecInfo sec_info;                     // bytes 0 to 11
+  UINT16BE market_type;                 // bytes 12 to 13, signed, read here as unsigned
+  UINT32BE open_price;                  // bytes 14 to 17, signed, read here as unsigned
+  UINT32BE high_price;                  // bytes 18 to 21, signed, read here as unsigned
+  UINT32BE low_price;                   // bytes 22 to 25, signed, read here as unsigned
+  UINT32BE closing_price;               // bytes 26 to 29, signed, read here as unsigned
+  UINT64BE total_quantity_traded;       // bytes 30 to 37, signed, read here as unsigned
+  UINT8 total_value_traded[8];          // bytes 38 to 45
+  UINT32BE previous_close_price;        // bytes 46 to 49, signed, read here as unsigned
+  UINT32BE fifty_two_week_high;         // bytes 50 to 53, signed, read here as unsigned
+  UINT32BE fifty_two_week_low;          // bytes 54 to 57, signed, read here as unsigned
+  UINT8 corporate_action_indicator[4];  // bytes 58 to 61
+} MarketStatisticsData;
+
+// Report Statistics Body
+typedef struct _ReportStatisticsBody {
+  UINT8 reserved_1;                                             // byte 0
+  UINT16BE number_of_records;                                   // bytes 1 to 2, signed, read here as unsigned
+  MarketStatisticsData market_statistics_data[:byte-size 434];  // bytes 3 to 436
+} ReportStatisticsBody;
+
+// Report Trailer Body
+typedef struct _ReportTrailerBody {
+  UINT32BE number_of_records_long_4;  // bytes 0 to 3, signed, read here as unsigned
+  UINT8 reserved_1;                   // byte 4
+} ReportTrailerBody;
+
+// Branch
+casetype _ReportBody (UINT8 selector, UINT32 available) {
+  switch (selector) {
+    case 0x48: ReportHeaderBody report_header_body;
+    case 0x52: ReportStatisticsBody report_statistics_body;
+    case 0x44: ReportStatisticsBody report_statistics_body_2;
+    case 0x54: ReportTrailerBody report_trailer_body;
+    default: UINT8 unknown[available];
+  }
+} ReportBody;
+
+// Security bhav copy header, market statistics records or trailer
+typedef struct _MarketStatisticsReportMessage (UINT32 available) where (available >= 1) {
+  UINT8 message_type;                                                                                      // byte 0
+  ReportBody(message_type, (available - 1)) report_body[:byte-size-single-element-array (available - 1)];
+} MarketStatisticsReportMessage;
+
+// MKT_INDEX
+typedef struct _MktIndex {
+  UINT8 ind_name[24];             // bytes 0 to 23
+  UINT32BE mkt_index_prev_close;  // bytes 24 to 27, signed, read here as unsigned
+  UINT32BE mkt_index_opening;     // bytes 28 to 31, signed, read here as unsigned
+  UINT32BE mkt_index_high;        // bytes 32 to 35, signed, read here as unsigned
+  UINT32BE mkt_index_low;         // bytes 36 to 39, signed, read here as unsigned
+  UINT32BE mkt_index_closing;     // bytes 40 to 43, signed, read here as unsigned
+  UINT32BE mkt_index_percent;     // bytes 44 to 47, signed, read here as unsigned
+  UINT32BE mkt_index_yr_hi;       // bytes 48 to 51, signed, read here as unsigned
+  UINT32BE mkt_index_yr_lo;       // bytes 52 to 55, signed, read here as unsigned
+  UINT32BE mkt_index_start;       // bytes 56 to 59, signed, read here as unsigned
+} MktIndex;
+
+// Market Index Body
+typedef struct _MarketIndexBody {
+  UINT8 reserved_1;                    // byte 0
+  UINT16BE no_of_index_recs;           // bytes 1 to 2, signed, read here as unsigned
+  MktIndex mkt_index[:byte-size 420];  // bytes 3 to 422
+} MarketIndexBody;
+
+// Branch
+casetype _IndexReportBody (UINT8 selector, UINT32 available) {
+  switch (selector) {
+    case 0x48: ReportHeaderBody report_header_body;
+    case 0x52: MarketIndexBody market_index_body;
+    case 0x54: ReportTrailerBody report_trailer_body;
+    default: UINT8 unknown[available];
+  }
+} IndexReportBody;
+
+// Index bhav copy header, index records or trailer
+typedef struct _MarketIndexReportMessage (UINT32 available) where (available >= 1) {
+  UINT8 msg_type;                                                                                                 // byte 0
+  IndexReportBody(msg_type, (available - 1)) index_report_body[:byte-size-single-element-array (available - 1)];
+} MarketIndexReportMessage;
+
 // Branch
 casetype _ServerMessagePayload (UINT16 selector, UINT16 message_length, UINT32 available) {
   switch (selector) {
@@ -780,6 +900,9 @@ casetype _ServerMessagePayload (UINT16 selector, UINT16 message_length, UINT32 a
     case 0x1B77: unit trailer_record_message;
     case 0x59E1: unit secure_box_registration_response_message;
     case 0x1C88: UpdateLocalDatabaseDataMessage(message_length) update_local_database_data_message;
+    case 0x14AE: ContingencyBroadcastMessage contingency_broadcast_message;
+    case 0x4719: MarketStatisticsReportMessage(available) market_statistics_report_message;
+    case 0x072C: MarketIndexReportMessage(available) market_index_report_message;
     default: UINT8 unknown[available];
   }
 } ServerMessagePayload;

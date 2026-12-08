@@ -143,6 +143,11 @@
 #define TRANSACTION_CODE_SYSTEM_INFORMATION_REQUEST_MESSAGE 0x0640                       // System Information Request Message
 #define TRANSACTION_CODE_SECURE_BOX_REGISTRATION_RESPONSE_MESSAGE 0x59E1                 // Secure Box Registration Response Message
 #define TRANSACTION_CODE_UPDATE_LOCAL_DATABASE_DATA_MESSAGE 0x1C88                       // Update Local Database Data Message
+#define TRANSACTION_CODE_SIGN_OFF_REQUEST_MESSAGE 0x0910                                 // Sign Off Request Message
+#define TRANSACTION_CODE_CONTINGENCY_BROADCAST_MESSAGE 0x14AE                            // Contingency Broadcast Message
+#define TRANSACTION_CODE_MARKET_STATISTICS_REPORT_MESSAGE 0x4719                         // Market Statistics Report Message
+#define TRANSACTION_CODE_MARKET_INDEX_REPORT_MESSAGE 0x072C                              // Market Index Report Message
+#define TRANSACTION_CODE_HEARTBEAT_MESSAGE 0x5BD2                                        // Heartbeat Message
 
 // Market Type: 2 byte code
 #define MARKET_TYPE_NORMAL_MARKET 0x0001          // Normal Market
@@ -151,6 +156,10 @@
 #define MARKET_TYPE_AUCTION_MARKET 0x0004         // Auction Market
 #define MARKET_TYPE_CALL_AUCTION_1_MARKET 0x0005  // Call Auction 1 Market
 #define MARKET_TYPE_CALL_AUCTION_2_MARKET 0x0006  // Call Auction 2 Market
+
+// Outage Status: 2 byte code
+#define OUTAGE_STATUS_END_OF_OUTAGE 0x0000    // End Of Outage
+#define OUTAGE_STATUS_START_OF_OUTAGE 0x0001  // Start Of Outage
 
 // ---- Packet Header: 6 bytes --------------------------------------------------
 
@@ -316,6 +325,35 @@ entrypoint typedef struct _InnerHeader {
   UINT64BE inner_time_stamp_2;      // bytes 30 to 37
   UINT16BE inner_message_length;    // bytes 38 to 39, signed, read here as unsigned
 } InnerHeader;
+
+// ---- Contingency Broadcast Message: 204 bytes --------------------------------
+
+// Signals the start or end of an outage on one or all matching engine streams
+entrypoint typedef struct _ContingencyBroadcastMessage {
+  UINT16BE stream_number;   // bytes 0 to 1, signed, read here as unsigned
+  UINT16BE outage_status;   // bytes 2 to 3, values OUTAGE_STATUS_, signed, read here as unsigned
+  UINT8 reserved_200[200];  // bytes 4 to 203
+} ContingencyBroadcastMessage;
+
+// ---- Report Header Body: 64 bytes --------------------------------------------
+
+// Report Header Body
+entrypoint typedef struct _ReportHeaderBody {
+  UINT32BE report_date;           // bytes 0 to 3, signed, read here as unsigned
+  UINT16BE user_type;             // bytes 4 to 5, signed, read here as unsigned
+  UINT8 broker_id[5];             // bytes 6 to 10
+  UINT8 broker_name_char_25[25];  // bytes 11 to 35
+  UINT16BE trader_number;         // bytes 36 to 37, signed, read here as unsigned
+  UINT8 trader_name[26];          // bytes 38 to 63
+} ReportHeaderBody;
+
+// ---- Report Trailer Body: 5 bytes --------------------------------------------
+
+// Report Trailer Body
+entrypoint typedef struct _ReportTrailerBody {
+  UINT32BE number_of_records_long_4;  // bytes 0 to 3, signed, read here as unsigned
+  UINT8 reserved_1;                   // byte 4
+} ReportTrailerBody;
 
 // ---- Quick Acknowledgement Message: 22 bytes ---------------------------------
 
