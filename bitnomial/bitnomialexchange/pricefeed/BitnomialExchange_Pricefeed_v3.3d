@@ -1,0 +1,226 @@
+// ---------------------------------------------------------------------
+// EverParse 3d definition for: Bitnomial BitnomialExchange Pricefeed Btp v3
+//
+// Protocol:
+//   Organization: Bitnomial
+//   Protocol: Pricefeed
+//   Encoding: Bitnomial Transfer Protocol
+//   Version: 3
+//   Date: 12/11/2026
+//   Specification: overview.html
+//
+// Script:
+//   Generator: 1.0.0.0
+//   License: MIT No Attribution
+//   Authors: Omi Developers
+//
+// Copyright (c) 2026 Scaled Sources LLC. https://www.scaledsources.com
+//
+// This everparse definition is contributed to The Open Markets Initiative under
+// the license noted above.
+//
+// The protocol compiler technologies used to produce this file
+// are the subject of patents owned by Scaled Sources LLC. Those patent
+// rights are retained and are not transferred by this contribution:
+//   https://patents.google.com/patent/US12101388B2/en
+//   https://patents.google.com/patent/US20240419416A1/en
+//   https://patents.google.com/patent/US20260368281A1/en
+//
+// Open Markets Initiative website:
+//   https://openmarketsinitiative.com
+// ---------------------------------------------------------------------
+
+// Generated from the binary model, in the 3d language of EverParse. From this file everparse
+// writes a C validator for the packet, BtpMessage, and proves of that C that it reads
+// no byte outside the buffer it is given, reads no byte twice, and accepts exactly the byte
+// strings the packet describes: its header, its messages, the choice of each message by its
+// type, every length framing what it measures and every count of what it counts.
+//
+// An integer is read at its width and in its byte order. 3d has unsigned integers only, so a
+// signed field is declared unsigned and marked. Every other field is the bytes it occupies.
+// A field the protocol lists values for names them as constants, which document the codes and
+// do not constrain them: a code the document does not list is still accepted.
+//
+// Verify and write the validators: everparse.sh --odir out BitnomialExchange_Pricefeed_v3.3d
+
+// ---- Values ------------------------------------------------------------------
+
+// Body Encoding: 2 byte code
+#define BODY_ENCODING_ORDER_ENTRY 0x4F45         // Order Entry
+#define BODY_ENCODING_PRICEFEED 0x5046           // Pricefeed
+#define BODY_ENCODING_LOGIN 0x4C47               // Login
+#define BODY_ENCODING_MARKET_STATE 0x4D53        // Market State
+#define BODY_ENCODING_HEARTBEAT_MESSAGE 0x4842   // Heartbeat Message
+#define BODY_ENCODING_DISCONNECT_MESSAGE 0x444E  // Disconnect Message
+
+// Pricefeed Message Type: one byte code
+#define PRICEFEED_MESSAGE_TYPE_TRADE 0x54        // Trade
+#define PRICEFEED_MESSAGE_TYPE_LEVEL 0x4C        // Level
+#define PRICEFEED_MESSAGE_TYPE_BOOK 0x42         // Book
+#define PRICEFEED_MESSAGE_TYPE_BLOCK_TRADE 0x58  // Block Trade
+
+// Taker Side: one byte code
+#define TAKER_SIDE_BID 0x42  // Bid
+#define TAKER_SIDE_ASK 0x41  // Ask
+
+// Side: one byte code
+#define SIDE_BID 0x42  // Bid
+#define SIDE_ASK 0x41  // Ask
+
+// Login Message Type: one byte code
+#define LOGIN_MESSAGE_TYPE_LOGIN_REQUEST 0x4C        // Login Request
+#define LOGIN_MESSAGE_TYPE_LOGOUT_REQUEST 0x4B       // Logout Request
+#define LOGIN_MESSAGE_TYPE_LOGIN_LOGOUT_ACK 0x41     // Login Logout Ack
+#define LOGIN_MESSAGE_TYPE_LOGIN_LOGOUT_REJECT 0x52  // Login Logout Reject
+
+// Reject Reason: one byte code
+#define REJECT_REASON_NO_REQUEST_RECEIVED 0x01   // No Request Received
+#define REJECT_REASON_UNAUTHORIZED 0x02          // Unauthorized
+#define REJECT_REASON_ALREADY_LOGGED_IN 0x03     // Already Logged In
+#define REJECT_REASON_BAD_PROTOCOL_VERSION 0x04  // Bad Protocol Version
+
+// Market State: one byte code
+#define MARKET_STATE_OPEN 0x4F   // Open
+#define MARKET_STATE_HALT 0x48   // Halt
+#define MARKET_STATE_CLOSE 0x43  // Close
+
+// Disconnect Reason: one byte code
+#define DISCONNECT_REASON_SEQUENCE_ID_FAULT 0x01                 // Sequence Id Fault
+#define DISCONNECT_REASON_HEARTBEAT_FAULT 0x02                   // Heartbeat Fault
+#define DISCONNECT_REASON_UNUSED_RESERVED 0x03                   // Unused Reserved
+#define DISCONNECT_REASON_MESSAGING_RATE_EXCEEDED_RESERVED 0x04  // Messaging Rate Exceeded Reserved
+#define DISCONNECT_REASON_FAILED_TO_PARSE_MESSAGE 0x05           // Failed To Parse Message
+
+// ---- Types -------------------------------------------------------------------
+
+// Trade. Customers are not expected to mutate the book upon a trade: each is accompanied by the level updates that do, and trade updates from a match event are sent before them
+typedef struct _Trade {
+  UINT64 ack_id;      // bytes 0 to 7
+  UINT64 product_id;  // bytes 8 to 15
+  UINT8 taker_side;   // byte 16
+  UINT64 price;       // bytes 17 to 24, signed, read here as unsigned
+  UINT32 quantity;    // bytes 25 to 28
+} Trade;
+
+// Level update: the current quantity at the respective price level, a cleared level a zero quantity
+typedef struct _Level {
+  UINT64 ack_id;      // bytes 0 to 7
+  UINT64 product_id;  // bytes 8 to 15
+  UINT8 side;         // byte 16
+  UINT64 price;       // bytes 17 to 24, signed, read here as unsigned
+  UINT32 quantity;    // bytes 25 to 28
+} Level;
+
+// See Book Level: One price level of a book snapshot side
+typedef struct _BidLevels {
+  UINT64 price;     // bytes 0 to 7, signed, read here as unsigned
+  UINT32 quantity;  // bytes 8 to 11
+} BidLevels;
+
+// Book snapshot: only the top 10 levels on each side are generated, and Level updates are not sent for a level out of that scope
+typedef struct _Book {
+  UINT64 last_ack_id;                            // bytes 0 to 7
+  UINT64 product_id;                             // bytes 8 to 15
+  UINT32 bids_length;                            // bytes 16 to 19
+  BidLevels bid_levels[:byte-size bids_length];
+  UINT32 asks_length;
+  BidLevels ask_levels[:byte-size asks_length];
+} Book;
+
+// Block Trade: very similar to a Trade except that it does not have takerSide and does not interact with the book
+typedef struct _BlockTrade {
+  UINT64 ack_id;      // bytes 0 to 7
+  UINT64 product_id;  // bytes 8 to 15
+  UINT64 price;       // bytes 16 to 23, signed, read here as unsigned
+  UINT32 quantity;    // bytes 24 to 27
+} BlockTrade;
+
+// Branch
+casetype _PricefeedMessage (UINT8 selector, UINT32 available) {
+  switch (selector) {
+    case 0x54: Trade trade;
+    case 0x4C: Level level;
+    case 0x42: Book book;
+    case 0x58: BlockTrade block_trade;
+    default: UINT8 unknown[available];
+  }
+} PricefeedMessage;
+
+// Pricefeed (Pricefeed page): incremental level and trade updates, book snapshots every 10 seconds, and from version 4 the subscription and product listing messages
+typedef struct _PricefeedBody (UINT32 available) where (available >= 1) {
+  UINT8 pricefeed_message_type;                                                                                                  // byte 0
+  PricefeedMessage(pricefeed_message_type, (available - 1)) pricefeed_message[:byte-size-single-element-array (available - 1)];
+} PricefeedBody;
+
+// Login request. The Bitnomial trading system requires a Connection to be provisioned in order to login; ConnectionIDs are provided as a hex-encoded byte string that must be converted into a single uint64, and AuthTokens as hex-encoded byte strings
+typedef struct _LoginRequest {
+  UINT64 connection_id;      // bytes 0 to 7
+  UINT8 auth_token[32];      // bytes 8 to 39
+  UINT8 heartbeat_interval;  // byte 40
+} LoginRequest;
+
+// Logout request
+typedef struct _LogoutRequest {
+  UINT8 persist_orders;  // byte 0
+} LogoutRequest;
+
+// Login/out reply: the login or logout is rejected
+typedef struct _LoginLogoutReject {
+  UINT8 reject_reason;  // byte 0
+} LoginLogoutReject;
+
+// Branch
+casetype _LoginMessage (UINT8 selector, UINT32 available) {
+  switch (selector) {
+    case 0x4C: LoginRequest login_request;
+    case 0x4B: LogoutRequest logout_request;
+    case 0x41: unit login_logout_ack;
+    case 0x52: LoginLogoutReject login_logout_reject;
+    default: UINT8 unknown[available];
+  }
+} LoginMessage;
+
+// Login (Login page): the login and logout requests and their replies
+typedef struct _LoginBody (UINT32 available) where (available >= 1) {
+  UINT8 login_message_type;                                                                                          // byte 0
+  LoginMessage(login_message_type, (available - 1)) login_message[:byte-size-single-element-array (available - 1)];
+} LoginBody;
+
+// Market state update, sent over the order entry and pricefeed connections with the same structure. Only Close is useful when constructing the book: it destroys the book, where Open and Halt do not alter it
+typedef struct _MarketStateMessage {
+  UINT8 market_state;  // byte 0
+  UINT64 ack_id;       // bytes 1 to 8
+  UINT64 product_id;   // bytes 9 to 16
+} MarketStateMessage;
+
+// Disconnect message: an order entry gateway or pricefeed may disconnect a connection at any time for the Disconnect Reasons
+typedef struct _DisconnectMessage {
+  UINT8 disconnect_reason;      // byte 0
+  UINT32 expected_sequence_id;  // bytes 1 to 4
+  UINT32 actual_sequence_id;    // bytes 5 to 8
+} DisconnectMessage;
+
+// Branch
+casetype _Payload (UINT16 selector, UINT32 available) {
+  switch (selector) {
+    case 0x5046: PricefeedBody(available) pricefeed_body;
+    case 0x4C47: LoginBody(available) login_body;
+    case 0x4D53: MarketStateMessage market_state_message;
+    case 0x4842: unit heartbeat_message;
+    case 0x444E: DisconnectMessage disconnect_message;
+    default: UINT8 unknown[available];
+  }
+} Payload;
+
+// ---- Packet: BtpMessage ------------------------------------------------------
+
+// Bitnomial Btp Tcp Message, a twelve byte header and a body of the encoding and length the header states
+entrypoint typedef struct _BtpMessage {
+  UINT8 protocol_id[2];                                                                                            // bytes 0 to 1
+  UINT16 version;                                                                                                  // bytes 2 to 3
+  UINT32 sequence_id;                                                                                              // bytes 4 to 7
+  UINT16BE body_encoding;                                                                                          // bytes 8 to 9
+  UINT16 body_length;                                                                                              // bytes 10 to 11
+  Payload(body_encoding, ((UINT32) body_length)) payload[:byte-size-single-element-array ((UINT32) body_length)];
+} BtpMessage;
+

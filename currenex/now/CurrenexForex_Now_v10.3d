@@ -31,9 +31,10 @@
 // ---------------------------------------------------------------------
 
 // Generated from the binary model, in the 3d language of EverParse. From this file everparse
-// writes a C validator for each record below and proves, of that C, that it reads no byte
-// outside the buffer it is given, reads no byte twice, and accepts exactly the byte strings
-// the record describes.
+// writes a C validator for the packet, Packet, and proves of that C that it reads
+// no byte outside the buffer it is given, reads no byte twice, and accepts exactly the byte
+// strings the packet describes: its header, its messages, the choice of each message by its
+// type, every length framing what it measures and every count of what it counts.
 //
 // An integer is read at its width and in its byte order. 3d has unsigned integers only, so a
 // signed field is declared unsigned and marked. Every other field is the bytes it occupies.
@@ -41,12 +42,6 @@
 // do not constrain them: a code the document does not list is still accepted.
 //
 // Verify and write the validators: everparse.sh --odir out CurrenexForex_Now_v10.3d
-//
-// What this definition does not state, and the model does:
-// - a run filling what frames it
-// - a field of no fixed width
-// - a run of a stated number of entries
-// - the packet as a whole, which is a field of no fixed width, at packet.itchframe.messagebody.subscriptionrequestmessage.subscribetonowpaidgivenwithbucketedsize
 
 // ---- Values ------------------------------------------------------------------
 
@@ -70,98 +65,113 @@
 #define INSTRUMENT_TYPE_FOREIGN_EXCHANGE 0x31  // Foreign Exchange
 #define INSTRUMENT_TYPE_CASH_METALS 0x32       // Cash Metals
 
-// ---- Message Header: 9 bytes -------------------------------------------------
+// Subscription Type: one byte code
+#define SUBSCRIPTION_TYPE_SUBSCRIBE 0x30    // Subscribe
+#define SUBSCRIPTION_TYPE_UNSUBSCRIBE 0x31  // Unsubscribe
+#define SUBSCRIPTION_TYPE_RESUBSCRIBE 0x32  // Resubscribe
 
-// Currenex Itch Market Data Message Header
-entrypoint typedef struct _MessageHeader {
-  UINT32BE sequence_number;  // bytes 0 to 3
-  UINT32BE timestamp;        // bytes 4 to 7, signed, read here as unsigned
-  UINT8 message_type;        // byte 8, values MESSAGE_TYPE_
-} MessageHeader;
+// Subscribe To Now Depth Of Book: one byte code
+#define SUBSCRIBE_TO_NOW_DEPTH_OF_BOOK_SUBSCRIBE 0x30         // Subscribe
+#define SUBSCRIBE_TO_NOW_DEPTH_OF_BOOK_DO_NOT_SUBSCRIBE 0x31  // Do Not Subscribe
 
-// ---- Logon Message: 44 bytes -------------------------------------------------
+// ---- Types -------------------------------------------------------------------
 
 // Client initiates a session by submitting a Logon message to Currenex_NOW
-entrypoint typedef struct _LogonMessage {
+typedef struct _LogonMessage {
   UINT8 user_id[20];    // bytes 0 to 19
   UINT8 password[20];   // bytes 20 to 39
   UINT32BE session_id;  // bytes 40 to 43, signed, read here as unsigned
 } LogonMessage;
 
-// ---- Logout Message: 27 bytes ------------------------------------------------
-
 // Terminate a session by sending or receiving a Logout message
-entrypoint typedef struct _LogoutMessage {
+typedef struct _LogoutMessage {
   UINT8 user_id[20];        // bytes 0 to 19
   UINT32BE session_id;      // bytes 20 to 23, signed, read here as unsigned
   UINT8 reason_alpha_3[3];  // bytes 24 to 26
 } LogoutMessage;
 
-// ---- Heart Beat Message: 4 bytes ---------------------------------------------
-
 // Keep-alive ping sent every 15 seconds; client must respond
-entrypoint typedef struct _HeartBeatMessage {
+typedef struct _HeartBeatMessage {
   UINT32BE session_id;  // bytes 0 to 3, signed, read here as unsigned
 } HeartBeatMessage;
 
-// ---- Instrument Info: 35 bytes -----------------------------------------------
-
 // Definition of a currency or metal instrument
-entrypoint typedef struct _InstrumentInfo {
+typedef struct _InstrumentInfo {
   UINT32BE session_id;        // bytes 0 to 3, signed, read here as unsigned
   UINT16BE instrument_index;  // bytes 4 to 5, signed, read here as unsigned
-  UINT8 instrument_type;      // byte 6, values INSTRUMENT_TYPE_
+  UINT8 instrument_type;      // byte 6
   UINT8 instrument_id[20];    // bytes 7 to 26
   UINT64BE settlement_date;   // bytes 27 to 34, signed, read here as unsigned
 } InstrumentInfo;
 
-// ---- Instrument Info Ack Message: 6 bytes ------------------------------------
-
 // Acknowledge receipt of InstrumentInfo
-entrypoint typedef struct _InstrumentInfoAckMessage {
+typedef struct _InstrumentInfoAckMessage {
   UINT32BE session_id;        // bytes 0 to 3, signed, read here as unsigned
   UINT16BE instrument_index;  // bytes 4 to 5, signed, read here as unsigned
 } InstrumentInfoAckMessage;
 
-// ---- Subscription Reply Message: 57 bytes ------------------------------------
+// Request market data for a specific instrument
+typedef struct _SubscriptionRequestMessage {
+  UINT32BE session_id;                                   // bytes 0 to 3, signed, read here as unsigned
+  UINT8 subscription_type;                               // byte 4
+  UINT16BE instrument_index;                             // bytes 5 to 6, signed, read here as unsigned
+  UINT8 subscribe_to_now_depth_of_book;                  // byte 7
+  UINT8 subscribe_to_now_paid_given_with_bucketed_size;  // byte 8
+  UINT8 subscribe_to_now_wamr_with_confidence_factor;    // byte 9
+  UINT8 subscribe_to_now_mid_activity_indicator;         // byte 10
+} SubscriptionRequestMessage;
+
+// Subscribe or unsubscribe all instruments at once
+typedef struct _MassSubscriptionRequestMessage {
+  UINT32BE session_id;                                   // bytes 0 to 3, signed, read here as unsigned
+  UINT8 subscription_type;                               // byte 4
+  UINT8 subscribe_to_now_depth_of_book;                  // byte 5
+  UINT8 subscribe_to_now_paid_given_with_bucketed_size;  // byte 6
+  UINT8 subscribe_to_now_wamr_with_confidence_factor;    // byte 7
+  UINT8 subscribe_to_now_mid_activity_indicator;         // byte 8
+} MassSubscriptionRequestMessage;
 
 // Response to SubscriptionRequest
-entrypoint typedef struct _SubscriptionReplyMessage {
+typedef struct _SubscriptionReplyMessage {
   UINT32BE session_id;        // bytes 0 to 3, signed, read here as unsigned
   UINT16BE instrument_index;  // bytes 4 to 5, signed, read here as unsigned
   UINT8 type_;                // byte 6
   UINT8 reason_alpha_50[50];  // bytes 7 to 56
 } SubscriptionReplyMessage;
 
-// ---- Mass Subscription Reply Message: 55 bytes -------------------------------
-
 // Response to MassSubscriptionRequest
-entrypoint typedef struct _MassSubscriptionReplyMessage {
+typedef struct _MassSubscriptionReplyMessage {
   UINT32BE session_id;        // bytes 0 to 3, signed, read here as unsigned
   UINT8 type_;                // byte 4
   UINT8 reason_alpha_50[50];  // bytes 5 to 54
 } MassSubscriptionReplyMessage;
 
-// ---- Bid: 12 bytes -----------------------------------------------------------
-
 // Market level bid
-entrypoint typedef struct _Bid {
+typedef struct _Bid {
   UINT32BE rate;    // bytes 0 to 3, signed, read here as unsigned
   UINT64BE amount;  // bytes 4 to 11, signed, read here as unsigned
 } Bid;
 
-// ---- Offer: 12 bytes ---------------------------------------------------------
-
 // Market level offer
-entrypoint typedef struct _Offer {
+typedef struct _Offer {
   UINT32BE rate;    // bytes 0 to 3, signed, read here as unsigned
   UINT64BE amount;  // bytes 4 to 11, signed, read here as unsigned
 } Offer;
 
-// ---- Paid Given Message: 16 bytes --------------------------------------------
+// Market level
+typedef struct _Level {
+  Bid bid;      // bytes 0 to 11
+  Offer offer;  // bytes 12 to 23
+} Level;
+
+// Depth of book updates up to 20 levels
+typedef struct _DepthOfBookMessage {
+  UINT16BE instrument_index;    // bytes 0 to 1, signed, read here as unsigned
+  Level level[:byte-size 480];  // bytes 2 to 481
+} DepthOfBookMessage;
 
 // Latest trade versus liquidity
-entrypoint typedef struct _PaidGivenMessage {
+typedef struct _PaidGivenMessage {
   UINT16BE instrument_index;   // bytes 0 to 1, signed, read here as unsigned
   UINT32BE rate;               // bytes 2 to 5, signed, read here as unsigned
   UINT8 size_indicator;        // byte 6
@@ -169,34 +179,26 @@ entrypoint typedef struct _PaidGivenMessage {
   UINT64BE transact_time;      // bytes 8 to 15, signed, read here as unsigned
 } PaidGivenMessage;
 
-// ---- Conf Factor 75: 8 bytes -------------------------------------------------
-
 // 75th percentile confidence factor
-entrypoint typedef struct _ConfFactor75 {
+typedef struct _ConfFactor75 {
   UINT32BE bid_price;    // bytes 0 to 3, signed, read here as unsigned
   UINT32BE offer_price;  // bytes 4 to 7, signed, read here as unsigned
 } ConfFactor75;
 
-// ---- Conf Factor 50: 8 bytes -------------------------------------------------
-
 // 50th percentile confidence factor
-entrypoint typedef struct _ConfFactor50 {
+typedef struct _ConfFactor50 {
   UINT32BE bid_price;    // bytes 0 to 3, signed, read here as unsigned
   UINT32BE offer_price;  // bytes 4 to 7, signed, read here as unsigned
 } ConfFactor50;
 
-// ---- Conf Factor 25: 8 bytes -------------------------------------------------
-
 // 25th percentile confidence factor
-entrypoint typedef struct _ConfFactor25 {
+typedef struct _ConfFactor25 {
   UINT32BE bid_price;    // bytes 0 to 3, signed, read here as unsigned
   UINT32BE offer_price;  // bytes 4 to 7, signed, read here as unsigned
 } ConfFactor25;
 
-// ---- Wamr With Confidence Factor Message: 38 bytes ---------------------------
-
 // Weighted average mid-rate with confidence factors
-entrypoint typedef struct _WamrWithConfidenceFactorMessage {
+typedef struct _WamrWithConfidenceFactorMessage {
   UINT16BE instrument_index;       // bytes 0 to 1, signed, read here as unsigned
   UINT32BE price;                  // bytes 2 to 5, signed, read here as unsigned
   ConfFactor75 conf_factor_75;     // bytes 6 to 13
@@ -205,20 +207,53 @@ entrypoint typedef struct _WamrWithConfidenceFactorMessage {
   UINT64BE calculation_timestamp;  // bytes 30 to 37, signed, read here as unsigned
 } WamrWithConfidenceFactorMessage;
 
-// ---- Mid Activity Indicator Message: 3 bytes ---------------------------------
-
 // Indicator of mid-rate activity windows
-entrypoint typedef struct _MidActivityIndicatorMessage {
+typedef struct _MidActivityIndicatorMessage {
   UINT16BE instrument_index;  // bytes 0 to 1, signed, read here as unsigned
   UINT8 activity_indicator;   // byte 2
 } MidActivityIndicatorMessage;
 
-// ---- Reject Message: 55 bytes ------------------------------------------------
-
 // Reject incorrectly formatted or invalid messages
-entrypoint typedef struct _RejectMessage {
+typedef struct _RejectMessage {
   UINT32BE session_id;        // bytes 0 to 3, signed, read here as unsigned
   UINT8 reject_msg_type;      // byte 4
   UINT8 reason_alpha_50[50];  // bytes 5 to 54
 } RejectMessage;
+
+// Branch
+casetype _MessageBody (UINT8 selector) {
+  switch (selector) {
+    case 0x41: LogonMessage logon_message;
+    case 0x42: LogoutMessage logout_message;
+    case 0x43: HeartBeatMessage heart_beat_message;
+    case 0x44: InstrumentInfo instrument_info;
+    case 0x45: InstrumentInfoAckMessage instrument_info_ack_message;
+    case 0x58: SubscriptionRequestMessage subscription_request_message;
+    case 0x59: MassSubscriptionRequestMessage mass_subscription_request_message;
+    case 0x47: SubscriptionReplyMessage subscription_reply_message;
+    case 0x5A: MassSubscriptionReplyMessage mass_subscription_reply_message;
+    case 0x64: DepthOfBookMessage depth_of_book_message;
+    case 0x6B: PaidGivenMessage paid_given_message;
+    case 0x72: WamrWithConfidenceFactorMessage wamr_with_confidence_factor_message;
+    case 0x78: MidActivityIndicatorMessage mid_activity_indicator_message;
+    case 0x4B: RejectMessage reject_message;
+  }
+} MessageBody;
+
+// One Currenex Itch record, from SOH through ETX
+typedef struct _ItchFrame {
+  UINT8 itch_message_start;                // byte 0
+  UINT32BE sequence_number;                // bytes 1 to 4
+  UINT32BE timestamp;                      // bytes 5 to 8, signed, read here as unsigned
+  UINT8 message_type;                      // byte 9
+  MessageBody(message_type) message_body;
+  UINT8 itch_message_end;
+} ItchFrame;
+
+// ---- Packet: Packet ----------------------------------------------------------
+
+// Currenex Itch Udp Packet
+entrypoint typedef struct _Packet (UINT32 available) {
+  ItchFrame itch_frame[:byte-size available];
+} Packet;
 
