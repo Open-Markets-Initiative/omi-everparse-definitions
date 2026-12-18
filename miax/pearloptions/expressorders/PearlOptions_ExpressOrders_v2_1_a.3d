@@ -42,6 +42,9 @@
 // do not constrain them: a code the document does not list is still accepted.
 //
 // Verify and write the validators: everparse.sh --odir out PearlOptions_ExpressOrders_v2_1_a.3d
+//
+// What this definition reads more loosely than the model states:
+// - a union, several readings of the same bytes, is read as the bytes it occupies
 
 // ---- Values ------------------------------------------------------------------
 
@@ -256,6 +259,12 @@
 #define SELF_TRADE_PROTECTION_STATUS_INVALID_ACTION 0x41                 // Invalid Action
 #define SELF_TRADE_PROTECTION_STATUS_UNDEFINED_ERROR 0x5A                // Undefined Error
 #define SELF_TRADE_PROTECTION_STATUS_DOWNGRADED_FROM_OLDER_VERSION 0x2A  // Downgraded From Older Version
+
+// Liquidity Unit Type: one byte code
+#define LIQUIDITY_UNIT_TYPE_AUTO_REPLACE_ORDER 0x41             // Auto Replace Order
+#define LIQUIDITY_UNIT_TYPE_STANDARD_ORDER_NEW 0x4F             // Standard Order New
+#define LIQUIDITY_UNIT_TYPE_STANDARD_ORDER_CANCEL_REPLACE 0x52  // Standard Order Cancel Replace
+#define LIQUIDITY_UNIT_TYPE_STANDARD_ORDER_CANCEL 0x43          // Standard Order Cancel
 
 // Bulk Order Status: one byte code
 #define BULK_ORDER_STATUS_BULK_LIQUIDITY_BLOCK_IS_VALID 0x20  // Bulk Liquidity Block Is Valid
@@ -610,16 +619,17 @@ typedef struct _SelfTradeProtectionDesignationResponse {
 
 // 1 to 25 single-side Order, cancel or replace
 typedef struct _LiquidityUnits {
-  UINT8 liquidity_unit[57];  // bytes 0 to 56
+  UINT8 liquidity_unit_type;  // byte 0
+  UINT8 liquidity_unit[56];   // bytes 1 to 56
 } LiquidityUnits;
 
 // Firms can use this message format to send up to 25 orders, cancels or cancel replaces. The orders are processed in the sequence according to their position in the message
 typedef struct _BulkLiquidityMessage {
-  UINT32 client_message_id;                                       // bytes 0 to 3
-  UINT64 client_send_time;                                        // bytes 4 to 11
-  UINT8 liquidity_unit_count;                                     // byte 12
-  UINT8 reserved_4[4];                                            // bytes 13 to 16
-  UINT8 liquidity_units[(((UINT32) liquidity_unit_count) * 57)];
+  UINT32 client_message_id;                                                           // bytes 0 to 3
+  UINT64 client_send_time;                                                            // bytes 4 to 11
+  UINT8 liquidity_unit_count;                                                         // byte 12
+  UINT8 reserved_4[4];                                                                // bytes 13 to 16
+  LiquidityUnits liquidity_units[:byte-size (((UINT32) liquidity_unit_count) * 57)];
 } BulkLiquidityMessage;
 
 // 1 to N single-side order responses

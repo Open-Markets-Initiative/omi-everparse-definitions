@@ -160,9 +160,9 @@
 // ---- Types -------------------------------------------------------------------
 
 // 24X Tcp Login message
-typedef struct _LoginRequestMessage {
-  UINT8 token_type;  // byte 0
-  UINT8 token;       // byte 1
+typedef struct _LoginRequestMessage (UINT16 message_length) where (message_length >= 1) {
+  UINT8 token_type;                              // byte 0
+  UINT8 token[(((UINT32) message_length) - 1)];
 } LoginRequestMessage;
 
 // 24X Tcp Replay Request message
@@ -299,9 +299,10 @@ typedef struct _UnsequencedMessage (UINT32 available) {
 } UnsequencedMessage;
 
 // Session message body sent by the firm to 24X, dispatched on the message type
-casetype _ClientData (UINT8 selector, UINT32 available) {
+casetype _ClientData (UINT8 selector, UINT16 message_length, UINT32 available) {
   switch (selector) {
-    case 0x64: LoginRequestMessage login_request_message;
+    case 0x00: unit heartbeat_message;
+    case 0x64: LoginRequestMessage(message_length) login_request_message;
     case 0x65: ReplayRequestMessage replay_request_message;
     case 0x66: ReplayAllRequestMessage replay_all_request_message;
     case 0x67: StreamRequestMessage stream_request_message;
@@ -314,8 +315,8 @@ casetype _ClientData (UINT8 selector, UINT32 available) {
 
 // 24X Tcp packet sent by the firm to 24X
 entrypoint typedef struct _ClientPacket {
-  UINT8 message_type;                                                                                                          // byte 0
-  UINT16BE message_length;                                                                                                     // bytes 1 to 2
-  ClientData(message_type, ((UINT32) message_length)) client_data[:byte-size-single-element-array ((UINT32) message_length)];
+  UINT8 message_type;                                                                                                                          // byte 0
+  UINT16BE message_length;                                                                                                                     // bytes 1 to 2
+  ClientData(message_type, message_length, ((UINT32) message_length)) client_data[:byte-size-single-element-array ((UINT32) message_length)];
 } ClientPacket;
 

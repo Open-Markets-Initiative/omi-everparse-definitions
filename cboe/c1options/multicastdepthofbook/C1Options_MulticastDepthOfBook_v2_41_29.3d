@@ -69,7 +69,7 @@
 #define MESSAGE_TYPE_SYMBOL_MAPPING_MESSAGE 0x2E                // Symbol Mapping Message
 #define MESSAGE_TYPE_TRADING_STATUS_MESSAGE 0x31                // Trading Status Message
 #define MESSAGE_TYPE_WIDTH_UPDATE 0xD2                          // Width Update
-#define MESSAGE_TYPE_AUCTION_UPDATE_MESSAGE 0xD1                // Auction Update Message
+#define MESSAGE_TYPE_OPTIONS_AUCTION_UPDATE_MESSAGE 0xD1        // Options Auction Update Message
 #define MESSAGE_TYPE_AUCTION_SUMMARY_MESSAGE 0x96               // Auction Summary Message
 #define MESSAGE_TYPE_AUCTION_NOTIFICATION_MESSAGE 0xAD          // Auction Notification Message
 #define MESSAGE_TYPE_AUCTION_CANCEL_MESSAGE 0xAE                // Auction Cancel Message
@@ -126,16 +126,33 @@
 #define GTH_TRADING_STATUS_TRADING 0x54           // Trading
 
 // Auction Type: one byte code
-#define AUCTION_TYPE_GTH_OPENING 0x47          // Gth Opening
-#define AUCTION_TYPE_RTH_OPENING_AUCTION 0x4F  // Rth Opening Auction
-#define AUCTION_TYPE_HALT_RE_OPENING 0x48      // Halt Re Opening
-#define AUCTION_TYPE_VOLATILITY_OPENING 0x56   // Volatility Opening
+#define AUCTION_TYPE_GTH_OPENING 0x47         // Gth Opening
+#define AUCTION_TYPE_RTH_OPENING 0x4F         // Rth Opening
+#define AUCTION_TYPE_HALT_RE_OPENING 0x48     // Halt Re Opening
+#define AUCTION_TYPE_VOLATILITY_OPENING 0x56  // Volatility Opening
 
-// Auction Notification Type: one byte code
-#define AUCTION_NOTIFICATION_TYPE_AIM 0x42                             // Aim
-#define AUCTION_NOTIFICATION_TYPE_SOLICITATION_AUCTION_MECHANISM 0x53  // Solicitation Auction Mechanism
-#define AUCTION_NOTIFICATION_TYPE_STEP_UP_MECHANISM 0x54               // Step Up Mechanism
-#define AUCTION_NOTIFICATION_TYPE_SUM_ALL_OR_NONE 0x41                 // Sum All Or None
+// Opening Condition: one byte code
+#define OPENING_CONDITION_WOULD_OPEN 0x4F                // Would Open
+#define OPENING_CONDITION_NEED_QUOTE_TO_OPEN 0x51        // Need Quote To Open
+#define OPENING_CONDITION_NEED_MORE_BUYERS 0x42          // Need More Buyers
+#define OPENING_CONDITION_NEED_MORE_SELLERS 0x53         // Need More Sellers
+#define OPENING_CONDITION_CROSSED_COMPOSITE_MARKET 0x43  // Crossed Composite Market
+
+// Auction Type: one byte code
+#define AUCTION_TYPE2_OPENING_AUCTION 0x4F     // Opening Auction
+#define AUCTION_TYPE2_CLOSING_AUCTION 0x43     // Closing Auction
+#define AUCTION_TYPE2_GTH_OPENING 0x47         // Gth Opening
+#define AUCTION_TYPE2_HALT_AUCTION 0x48        // Halt Auction
+#define AUCTION_TYPE2_IPO_AUCTION 0x49         // Ipo Auction
+#define AUCTION_TYPE2_CBOE_MARKET_CLOSE 0x4D   // Cboe Market Close
+#define AUCTION_TYPE2_VOLITILITY_AUCTION 0x56  // Volitility Auction
+#define AUCTION_TYPE2_PERIODIC_AUCTION 0x50    // Periodic Auction
+
+// Auction Type: one byte code
+#define AUCTION_TYPE3_AIM 0x42                             // Aim
+#define AUCTION_TYPE3_SOLICITATION_AUCTION_MECHANISM 0x53  // Solicitation Auction Mechanism
+#define AUCTION_TYPE3_STEP_UP_MECHANISM_SUM 0x54           // Step Up Mechanism Sum
+#define AUCTION_TYPE3_SUM_ALL_OR_NONE 0x41                 // Sum All Or None
 
 // ---- Types -------------------------------------------------------------------
 
@@ -352,8 +369,8 @@ typedef struct _WidthUpdate {
   UINT32 multiplier;    // bytes 13 to 16
 } WidthUpdate;
 
-// On the BYX Exchange, Auction Update messages will be sent out at a randomized time between the start of an auction period and the end of the auction period minus 1 millisecond to inform participants that a Periodic Auction is taking place
-typedef struct _AuctionUpdateMessage {
+// Options Auction Update messages are used to disseminate price and size information and Composite Market bid and offer prices during Opening and Re-Opening (halt) auctions on the Cboe Options Exchange. Options Auction Update messages are sent every five seconds during an opening period provided that one of the field values has changed. When no values have changed, a message is sent once every 60 seconds. Refer to the Cboe Options Opening Process specification for more information.
+typedef struct _OptionsAuctionUpdateMessage {
   UINT32 time_offset;                   // bytes 0 to 3
   UINT8 symbol_extended[8];             // bytes 4 to 11
   UINT8 auction_type;                   // byte 12
@@ -365,30 +382,30 @@ typedef struct _AuctionUpdateMessage {
   UINT8 opening_condition;              // byte 45
   UINT64 composite_market_bid_price;    // bytes 46 to 53
   UINT64 composite_market_offer_price;  // bytes 54 to 61
-} AuctionUpdateMessage;
+} OptionsAuctionUpdateMessage;
 
 // Auction Summary messages are used to disseminate the results of an auction of a complex instrument. An Opening or Re-Opening Auction Summary message for each complex instrument is sent at the conclusion of its Opening or Re-Opening auction and represents Cboe opening price.
 typedef struct _AuctionSummaryMessage {
-  UINT32 time_offset;          // bytes 0 to 3
-  UINT8 symbol_extended[8];    // bytes 4 to 11
-  UINT8 auction_opening_type;  // byte 12
-  UINT64 price;                // bytes 13 to 20
-  UINT32 shares_contracts;     // bytes 21 to 24
+  UINT32 time_offset;        // bytes 0 to 3
+  UINT8 symbol_extended[8];  // bytes 4 to 11
+  UINT8 auction_type;        // byte 12
+  UINT64 price;              // bytes 13 to 20
+  UINT32 shares_contracts;   // bytes 21 to 24
 } AuctionSummaryMessage;
 
 // Auction Notification messages are used to disseminate order details of an auction. Auctions will be available for a defined period of time known as the exposure period.
 typedef struct _AuctionNotificationMessage {
-  UINT32 time_offset;               // bytes 0 to 3
-  UINT8 symbol[6];                  // bytes 4 to 9
-  UINT64 auction_id;                // bytes 10 to 17
-  UINT8 auction_notification_type;  // byte 18
-  UINT8 side;                       // byte 19
-  UINT64 price;                     // bytes 20 to 27
-  UINT32 contracts;                 // bytes 28 to 31
-  UINT8 customer_indicator;         // byte 32
-  UINT8 participant_id[4];          // bytes 33 to 36
-  UINT32 auction_end_offset;        // bytes 37 to 40
-  UINT8 client_id[4];               // bytes 41 to 44
+  UINT32 time_offset;         // bytes 0 to 3
+  UINT8 symbol[6];            // bytes 4 to 9
+  UINT64 auction_id;          // bytes 10 to 17
+  UINT8 auction_type;         // byte 18
+  UINT8 side;                 // byte 19
+  UINT64 price;               // bytes 20 to 27
+  UINT32 contracts;           // bytes 28 to 31
+  UINT8 customer_indicator;   // byte 32
+  UINT8 participant_id[4];    // bytes 33 to 36
+  UINT32 auction_end_offset;  // bytes 37 to 40
+  UINT8 client_id[4];         // bytes 41 to 44
 } AuctionNotificationMessage;
 
 // Auction Cancel messages are used to disseminate the cancellation of an earlier Auction Notification message as a result of a user cancelation of the original order, a user modification request to change the price or increase the original order quantity, or a fading of the NBBO.
@@ -449,7 +466,7 @@ casetype _Payload (UINT8 selector, UINT32 available) {
     case 0x2E: SymbolMappingMessage symbol_mapping_message;
     case 0x31: TradingStatusMessage trading_status_message;
     case 0xD2: WidthUpdate width_update;
-    case 0xD1: AuctionUpdateMessage auction_update_message;
+    case 0xD1: OptionsAuctionUpdateMessage options_auction_update_message;
     case 0x96: AuctionSummaryMessage auction_summary_message;
     case 0xAD: AuctionNotificationMessage auction_notification_message;
     case 0xAE: AuctionCancelMessage auction_cancel_message;

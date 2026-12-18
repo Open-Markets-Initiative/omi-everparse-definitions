@@ -46,6 +46,7 @@
 // ---- Values ------------------------------------------------------------------
 
 // Message Type: one byte code
+#define MESSAGE_TYPE_HEARTBEAT 0x00            // Heartbeat
 #define MESSAGE_TYPE_LOGIN_REQUEST 0x64        // Login Request
 #define MESSAGE_TYPE_REPLAY_REQUEST 0x65       // Replay Request
 #define MESSAGE_TYPE_REPLAY_ALL_REQUEST 0x66   // Replay All Request
@@ -88,9 +89,9 @@
 // ---- Types -------------------------------------------------------------------
 
 // Memx Tcp Login message
-typedef struct _LoginRequestMessage {
-  UINT8 token_type;  // byte 0
-  UINT8 token;       // byte 1
+typedef struct _LoginRequestMessage (UINT16 message_length) where (message_length >= 1) {
+  UINT8 token_type;                              // byte 0
+  UINT8 token[(((UINT32) message_length) - 1)];
 } LoginRequestMessage;
 
 // Memx Tcp Replay Request message
@@ -153,7 +154,7 @@ typedef struct _ReplayRejectedMessage {
 
 // Memx Tcp Replay Complete Message
 typedef struct _ReplayCompleteMessage {
-  UINT64BE message_count;  // bytes 0 to 7
+  UINT32BE message_count;  // bytes 0 to 3
 } ReplayCompleteMessage;
 
 // Memx Tcp Stream Begin Message
@@ -178,9 +179,10 @@ typedef struct _SequencedMessage {
 } SequencedMessage;
 
 // Branch
-casetype _Data (UINT8 selector, UINT32 available) {
+casetype _Data (UINT8 selector, UINT16 message_length, UINT32 available) {
   switch (selector) {
-    case 0x64: LoginRequestMessage login_request_message;
+    case 0x00: unit heartbeat_message;
+    case 0x64: LoginRequestMessage(message_length) login_request_message;
     case 0x65: ReplayRequestMessage replay_request_message;
     case 0x66: ReplayAllRequestMessage replay_all_request_message;
     case 0x67: StreamRequestMessage stream_request_message;
@@ -188,6 +190,7 @@ casetype _Data (UINT8 selector, UINT32 available) {
     case 0x01: LoginAcceptedMessage login_accepted_message;
     case 0x02: LoginRejectedMessage login_rejected_message;
     case 0x03: StartOfSessionMessage start_of_session_message;
+    case 0x04: unit end_of_session_message;
     case 0x05: ReplayBeginMessage replay_begin_message;
     case 0x06: ReplayRejectedMessage replay_rejected_message;
     case 0x07: ReplayCompleteMessage replay_complete_message;
@@ -203,8 +206,8 @@ casetype _Data (UINT8 selector, UINT32 available) {
 
 // Memx Tcp Packet
 entrypoint typedef struct _Packet (UINT32 available) where (available >= 3) {
-  UINT8 message_type;                                                                         // byte 0
-  UINT16BE message_length;                                                                    // bytes 1 to 2
-  Data(message_type, (available - 3)) data[:byte-size-single-element-array (available - 3)];
+  UINT8 message_type;                                                                                         // byte 0
+  UINT16BE message_length;                                                                                    // bytes 1 to 2
+  Data(message_type, message_length, (available - 3)) data[:byte-size-single-element-array (available - 3)];
 } Packet;
 

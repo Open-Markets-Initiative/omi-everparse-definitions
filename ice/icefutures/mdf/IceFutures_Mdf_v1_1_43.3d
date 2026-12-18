@@ -354,6 +354,22 @@
 #define IS_TRADABLE_YES 0x59  // Yes
 #define IS_TRADABLE_NO 0x4E   // No
 
+// Old Style Off Market Trade Type: one byte code
+#define OLD_STYLE_OFF_MARKET_TRADE_TYPE_REGULAR 0x20           // Regular
+#define OLD_STYLE_OFF_MARKET_TRADE_TYPE_BLOCK 0x4B             // Block
+#define OLD_STYLE_OFF_MARKET_TRADE_TYPE_EFS 0x53               // Efs
+#define OLD_STYLE_OFF_MARKET_TRADE_TYPE_EFP 0x45               // Efp
+#define OLD_STYLE_OFF_MARKET_TRADE_TYPE_EFP_EFS 0x4F           // Efp Efs
+#define OLD_STYLE_OFF_MARKET_TRADE_TYPE_EOO 0x51               // Eoo
+#define OLD_STYLE_OFF_MARKET_TRADE_TYPE_EFM 0x49               // Efm
+#define OLD_STYLE_OFF_MARKET_TRADE_TYPE_GUARANTEED_CROSS 0x35  // Guaranteed Cross
+#define OLD_STYLE_OFF_MARKET_TRADE_TYPE_BASIS 0x34             // Basis
+#define OLD_STYLE_OFF_MARKET_TRADE_TYPE_BILATERAL_BLOCK 0x56   // Bilateral Block
+
+// Old Style Option Type: one byte code
+#define OLD_STYLE_OPTION_TYPE_CALL 0x31  // Call
+#define OLD_STYLE_OPTION_TYPE_PUT 0x32   // Put
+
 // Event Code: one byte code
 #define EVENT_CODE_NORMAL_TRADE 0x30     // Normal Trade
 #define EVENT_CODE_CANCELLED_TRADE 0x31  // Cancelled Trade
@@ -505,7 +521,7 @@ entrypoint typedef struct _OpenPriceMessage {
 
 // ---- Close Price Message: 20 bytes -------------------------------------------
 
-// Close Price Message
+// Currently IFLX, IFLL and IFLO support a close price published thru the iMpact Price feed and WebICE when the market closes. For IFLL and IFLO, the close price is an anchor price per market at the time market closes. For IFLX, it is merely a copy of the markets settlement price. Beginning 22 February 2016 ICE will no longer publish a close price on the front end systems for IFLX. All exchange web reports will display close price as Last traded price per market, as we do for IFUS Ags. IFLL and IFLO will continue to publish close price as it does today.
 entrypoint typedef struct _ClosePriceMessage {
   UINT32BE market_id;          // bytes 0 to 3, signed, read here as unsigned
   UINT64BE close_price;        // bytes 4 to 11, signed, read here as unsigned
@@ -540,26 +556,26 @@ entrypoint typedef struct _IndexPricesMessage {
 
 // ---- End Of Day Market Summary Message: 80 bytes -----------------------------
 
-// The message is streamed to client when market is closed and settlement price is available for the current trading day.
+// The message is streamed to client when market is closed and settlement price is available for the current trading day. This message is supported for both options and non-options markets.
 entrypoint typedef struct _EndOfDayMarketSummaryMessage {
-  UINT32BE market_id;                                   // bytes 0 to 3, signed, read here as unsigned
-  UINT32BE volume;                                      // bytes 4 to 7, signed, read here as unsigned
-  UINT32BE block_volume;                                // bytes 8 to 11, signed, read here as unsigned
-  UINT32BE efs_volume;                                  // bytes 12 to 15, signed, read here as unsigned
-  UINT32BE efp_volume;                                  // bytes 16 to 19, signed, read here as unsigned
-  UINT64BE opening_price;                               // bytes 20 to 27, signed, read here as unsigned
-  UINT64BE high;                                        // bytes 28 to 35, signed, read here as unsigned
-  UINT64BE low;                                         // bytes 36 to 43, signed, read here as unsigned
-  UINT64BE vwap;                                        // bytes 44 to 51, signed, read here as unsigned
-  UINT64BE settlement_price_with_deal_price_precision;  // bytes 52 to 59, signed, read here as unsigned
-  UINT32BE open_interest;                               // bytes 60 to 63, signed, read here as unsigned
-  UINT64BE message_date_time;                           // bytes 64 to 71, signed, read here as unsigned
-  UINT64BE settlement_price;                            // bytes 72 to 79, signed, read here as unsigned
+  UINT32BE market_id;                                              // bytes 0 to 3, signed, read here as unsigned
+  UINT32BE end_of_day_volume;                                      // bytes 4 to 7, signed, read here as unsigned
+  UINT32BE block_volume;                                           // bytes 8 to 11, signed, read here as unsigned
+  UINT32BE efs_volume;                                             // bytes 12 to 15, signed, read here as unsigned
+  UINT32BE efp_volume;                                             // bytes 16 to 19, signed, read here as unsigned
+  UINT64BE opening_price;                                          // bytes 20 to 27, signed, read here as unsigned
+  UINT64BE high;                                                   // bytes 28 to 35, signed, read here as unsigned
+  UINT64BE low;                                                    // bytes 36 to 43, signed, read here as unsigned
+  UINT64BE end_of_day_vwap;                                        // bytes 44 to 51, signed, read here as unsigned
+  UINT64BE end_of_day_settlement_price_with_deal_price_precision;  // bytes 52 to 59, signed, read here as unsigned
+  UINT32BE open_interest;                                          // bytes 60 to 63, signed, read here as unsigned
+  UINT64BE message_date_time;                                      // bytes 64 to 71, signed, read here as unsigned
+  UINT64BE settlement_price;                                       // bytes 72 to 79, signed, read here as unsigned
 } EndOfDayMarketSummaryMessage;
 
 // ---- Market Event Message: 13 bytes ------------------------------------------
 
-// End of Day Market Summary Message
+// Market Event Message
 entrypoint typedef struct _MarketEventMessage {
   UINT32BE market_id;          // bytes 0 to 3, signed, read here as unsigned
   UINT8 event_type;            // byte 4, values EVENT_TYPE_
@@ -713,7 +729,7 @@ entrypoint typedef struct _MessageBundleMarker {
 
 // ---- Fixing Transition Message: 25 bytes -------------------------------------
 
-// This message supports ICE Benchmark Administration s (IBA) electronic Gold Auction and it is disseminated when there is a transition of the fixing market.
+// This message supports ICE Benchmark Administration s (IBA) electronic Gold and Silver Auction and it is disseminated when there is a transition of the fixing market.
 entrypoint typedef struct _FixingTransitionMessage {
   UINT32BE market_id;                // bytes 0 to 3, signed, read here as unsigned
   UINT8 fixing_status;               // byte 4, values FIXING_STATUS_
@@ -724,7 +740,7 @@ entrypoint typedef struct _FixingTransitionMessage {
 
 // ---- Fixing Lockdown Message: 78 bytes ---------------------------------------
 
-// This message supports ICE Benchmark Administration s (IBA) electronic Gold Auction and it is disseminated when there is a transition of the fixing market.
+// This message supports ICE Benchmark Administration s (IBA) electronic Gold and Silver Auction and it is disseminated at the end of each auction round, and again once the auction end, and the final price is published.
 entrypoint typedef struct _FixingLockdownMessage {
   UINT32BE market_id;          // bytes 0 to 3, signed, read here as unsigned
   UINT8 auction_date[10];      // bytes 4 to 13
@@ -892,23 +908,23 @@ entrypoint typedef struct _OptionSettlementPriceMessage {
 
 // ---- Old Style Options Trade And Market Stats Message: 83 bytes --------------
 
-// Option settlement prices could be official or unofficial. For a given market, the exchange usually sends out unofficial price before the official one.
+// Old style options markets are not pre-defined and do not have their own market IDs. Deals and market statistics for old style options will be sent out via this message type. These messages can be ignored if clients are not interested in old style options. Currently it is only used for OTC options (except Henry Hub).
 entrypoint typedef struct _OldStyleOptionsTradeAndMarketStatsMessage {
-  UINT32BE underlying_market_id;    // bytes 0 to 3, signed, read here as unsigned
-  UINT64BE trade_id;                // bytes 4 to 11, signed, read here as unsigned
-  UINT64BE price;                   // bytes 12 to 19, signed, read here as unsigned
-  UINT32BE quantity;                // bytes 20 to 23, signed, read here as unsigned
-  UINT8 old_off_market_trade_type;  // byte 24
-  UINT64BE transact_date_time;      // bytes 25 to 32, signed, read here as unsigned
-  UINT8 option_type;                // byte 33, values OPTION_TYPE_
-  UINT64BE strike_price;            // bytes 34 to 41, signed, read here as unsigned
-  UINT8 event_code;                 // byte 42, values EVENT_CODE_
-  UINT32BE total_volume;            // bytes 43 to 46, signed, read here as unsigned
-  UINT32BE block_volume;            // bytes 47 to 50, signed, read here as unsigned
-  UINT32BE efs_volume;              // bytes 51 to 54, signed, read here as unsigned
-  UINT32BE efp_volume;              // bytes 55 to 58, signed, read here as unsigned
-  UINT64BE high;                    // bytes 59 to 66, signed, read here as unsigned
-  UINT64BE low;                     // bytes 67 to 74, signed, read here as unsigned
-  UINT64BE vwap;                    // bytes 75 to 82, signed, read here as unsigned
+  UINT32BE old_style_underlying_market_id;  // bytes 0 to 3, signed, read here as unsigned
+  UINT64BE old_style_trade_id;              // bytes 4 to 11, signed, read here as unsigned
+  UINT64BE old_style_price;                 // bytes 12 to 19, signed, read here as unsigned
+  UINT32BE quantity;                        // bytes 20 to 23, signed, read here as unsigned
+  UINT8 old_style_off_market_trade_type;    // byte 24, values OLD_STYLE_OFF_MARKET_TRADE_TYPE_
+  UINT64BE transact_date_time;              // bytes 25 to 32, signed, read here as unsigned
+  UINT8 old_style_option_type;              // byte 33, values OLD_STYLE_OPTION_TYPE_
+  UINT64BE old_style_strike_price;          // bytes 34 to 41, signed, read here as unsigned
+  UINT8 event_code;                         // byte 42, values EVENT_CODE_
+  UINT32BE total_volume;                    // bytes 43 to 46, signed, read here as unsigned
+  UINT32BE old_style_block_volume;          // bytes 47 to 50, signed, read here as unsigned
+  UINT32BE old_style_efs_volume;            // bytes 51 to 54, signed, read here as unsigned
+  UINT32BE old_style_efp_volume;            // bytes 55 to 58, signed, read here as unsigned
+  UINT64BE old_style_high;                  // bytes 59 to 66, signed, read here as unsigned
+  UINT64BE old_style_low;                   // bytes 67 to 74, signed, read here as unsigned
+  UINT64BE old_style_vwap;                  // bytes 75 to 82, signed, read here as unsigned
 } OldStyleOptionsTradeAndMarketStatsMessage;
 
