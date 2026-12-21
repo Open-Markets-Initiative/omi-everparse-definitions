@@ -829,45 +829,45 @@ typedef struct _AllocationInstructionAckMessage {
 } AllocationInstructionAckMessage;
 
 // Parties Block
-typedef struct _AllocationReportMessagePartiesGroups {
-  UINT8 block_length_short;                                                                         // byte 0
-  UINT8 num_in_group;                                                                               // byte 1
-  PartiesGroup allocation_report_message_parties_group[:byte-size (((UINT32) num_in_group) * 18)];
-} AllocationReportMessagePartiesGroups;
+typedef struct _NestedPartiesGroups {
+  UINT8 block_length_short;                                                      // byte 0
+  UINT8 num_in_group;                                                            // byte 1
+  PartiesGroup nested_parties_group[:byte-size (((UINT32) num_in_group) * 18)];
+} NestedPartiesGroups;
 
 // Allocations
-typedef struct _AllocationReportMessageAllocationsGroup (mutable UINT32 * tally) {
+typedef struct _ReportedAllocationsGroup (mutable UINT32 * tally) {
   unit counted {:on-success var counted_so_far = *tally; if (counted_so_far < 4294967295) { *tally = counted_so_far + 1; return true; } else { return false; } };
   UINT32BE alloc_qty;                                                                                                                                              // bytes 0 to 3
   UINT8 trading_capacity;                                                                                                                                          // byte 4
   UINT8 open_or_close;                                                                                                                                             // byte 5
-  AllocationReportMessagePartiesGroups allocation_report_message_parties_groups;
-} AllocationReportMessageAllocationsGroup;
+  NestedPartiesGroups nested_parties_groups;
+} ReportedAllocationsGroup;
 
 // Allocations Block
-typedef struct _AllocationReportMessageAllocationsGroups (UINT32 available, mutable UINT32 * tally) where (available >= 2) {
-  UINT8 block_length_short;                                                                                                                                    // byte 0
-  UINT8 num_in_group;                                                                                                                                          // byte 1
-  unit allocation_report_message_allocations_group_tally_start {:on-success *tally = 0; return true; };
-  AllocationReportMessageAllocationsGroup(tally) allocation_report_message_allocations_group[:byte-size (available - 2)];
-  unit allocation_report_message_allocations_group_tally_check {:on-success var counted_so_far = *tally; return counted_so_far == ((UINT32) num_in_group); };
-} AllocationReportMessageAllocationsGroups;
+typedef struct _ReportedAllocationsGroups (UINT32 available, mutable UINT32 * tally) where (available >= 2) {
+  UINT8 block_length_short;                                                                                                                   // byte 0
+  UINT8 num_in_group;                                                                                                                         // byte 1
+  unit reported_allocations_group_tally_start {:on-success *tally = 0; return true; };
+  ReportedAllocationsGroup(tally) reported_allocations_group[:byte-size (available - 2)];
+  unit reported_allocations_group_tally_check {:on-success var counted_so_far = *tally; return counted_so_far == ((UINT32) num_in_group); };
+} ReportedAllocationsGroups;
 
 // AllocationReportMessage
 typedef struct _AllocationReportMessage (UINT32 available, mutable UINT32 * tally) where (available >= 76) {
-  UINT64BE alloc_report_id;                                                                                        // bytes 0 to 7
-  UINT8 alloc_id[20];                                                                                              // bytes 8 to 27
-  UINT8 alloc_trans_type;                                                                                          // byte 28
-  UINT8 alloc_type;                                                                                                // byte 29
-  UINT8 alloc_status;                                                                                              // byte 30
-  UINT64BE exec_ref_id;                                                                                            // bytes 31 to 38
-  UINT64BE trd_match_id;                                                                                           // bytes 39 to 46
-  UINT8 security_id[8];                                                                                            // bytes 47 to 54
-  UINT8 side;                                                                                                      // byte 55
-  UINT32BE quantity_long;                                                                                          // bytes 56 to 59
-  UINT8 trade_date[8];                                                                                             // bytes 60 to 67
-  UINT64BE sending_time;                                                                                           // bytes 68 to 75
-  AllocationReportMessageAllocationsGroups((available - 76), tally) allocation_report_message_allocations_groups;
+  UINT64BE alloc_report_id;                                                        // bytes 0 to 7
+  UINT8 alloc_id[20];                                                              // bytes 8 to 27
+  UINT8 alloc_trans_type;                                                          // byte 28
+  UINT8 alloc_type;                                                                // byte 29
+  UINT8 alloc_status;                                                              // byte 30
+  UINT64BE exec_ref_id;                                                            // bytes 31 to 38
+  UINT64BE trd_match_id;                                                           // bytes 39 to 46
+  UINT8 security_id[8];                                                            // bytes 47 to 54
+  UINT8 side;                                                                      // byte 55
+  UINT32BE quantity_long;                                                          // bytes 56 to 59
+  UINT8 trade_date[8];                                                             // bytes 60 to 67
+  UINT64BE sending_time;                                                           // bytes 68 to 75
+  ReportedAllocationsGroups((available - 76), tally) reported_allocations_groups;
 } AllocationReportMessage;
 
 // UserNotificationMessage

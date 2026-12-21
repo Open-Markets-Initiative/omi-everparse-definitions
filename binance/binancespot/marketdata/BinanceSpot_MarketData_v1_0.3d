@@ -58,19 +58,19 @@
 // ---- Types -------------------------------------------------------------------
 
 // trades
-typedef struct _TradesStreamEventMessageTradesGroup {
+typedef struct _TradesGroup {
   UINT64 id;             // bytes 0 to 7, signed, read here as unsigned
   UINT64 price;          // bytes 8 to 15, signed, read here as unsigned
   UINT64 qty;            // bytes 16 to 23, signed, read here as unsigned
   UINT8 is_buyer_maker;  // byte 24
-} TradesStreamEventMessageTradesGroup;
+} TradesGroup;
 
 // trades Block
-typedef struct _TradesStreamEventMessageTradesGroups {
-  UINT16 block_length;                                                                                                   // bytes 0 to 1
-  UINT32 num_in_group_uint_32 { num_in_group_uint_32 <= 171798691 };                                                     // bytes 2 to 5
-  TradesStreamEventMessageTradesGroup trades_stream_event_message_trades_group[:byte-size (num_in_group_uint_32 * 25)];
-} TradesStreamEventMessageTradesGroups;
+typedef struct _TradesGroups {
+  UINT16 block_length;                                                // bytes 0 to 1
+  UINT32 num_in_group_uint_32 { num_in_group_uint_32 <= 171798691 };  // bytes 2 to 5
+  TradesGroup trades_group[:byte-size (num_in_group_uint_32 * 25)];
+} TradesGroups;
 
 casetype _OptionalSymbolData (Bool present, UINT32 length) {
   switch (present) {
@@ -87,11 +87,11 @@ typedef struct _Symbol {
 
 // TradesStreamEventMessage
 typedef struct _TradesStreamEventMessage {
-  UINT64 event_time;                                                               // bytes 0 to 7, signed, read here as unsigned
-  UINT64 transact_time;                                                            // bytes 8 to 15, signed, read here as unsigned
-  UINT8 price_exponent;                                                            // byte 16, signed, read here as unsigned
-  UINT8 qty_exponent;                                                              // byte 17, signed, read here as unsigned
-  TradesStreamEventMessageTradesGroups trades_stream_event_message_trades_groups;
+  UINT64 event_time;           // bytes 0 to 7, signed, read here as unsigned
+  UINT64 transact_time;        // bytes 8 to 15, signed, read here as unsigned
+  UINT8 price_exponent;        // byte 16, signed, read here as unsigned
+  UINT8 qty_exponent;          // byte 17, signed, read here as unsigned
+  TradesGroups trades_groups;
   Symbol symbol;
 } TradesStreamEventMessage;
 
@@ -109,65 +109,51 @@ typedef struct _BestBidAskStreamEventMessage {
 } BestBidAskStreamEventMessage;
 
 // bids
-typedef struct _DepthSnapshotStreamEventMessageBidsGroup {
+typedef struct _BidsGroup {
   UINT64 price;  // bytes 0 to 7, signed, read here as unsigned
   UINT64 qty;    // bytes 8 to 15, signed, read here as unsigned
-} DepthSnapshotStreamEventMessageBidsGroup;
+} BidsGroup;
 
 // bids Block
-typedef struct _DepthSnapshotStreamEventMessageBidsGroups {
-  UINT16 block_length;                                                                                                                         // bytes 0 to 1
-  UINT16 num_in_group_uint_16;                                                                                                                 // bytes 2 to 3
-  DepthSnapshotStreamEventMessageBidsGroup depth_snapshot_stream_event_message_bids_group[:byte-size (((UINT32) num_in_group_uint_16) * 16)];
-} DepthSnapshotStreamEventMessageBidsGroups;
+typedef struct _BidsGroups {
+  UINT16 block_length;                                                      // bytes 0 to 1
+  UINT16 num_in_group_uint_16;                                              // bytes 2 to 3
+  BidsGroup bids_group[:byte-size (((UINT32) num_in_group_uint_16) * 16)];
+} BidsGroups;
 
 // asks
-typedef struct _DepthSnapshotStreamEventMessageAsksGroup {
+typedef struct _AsksGroup {
   UINT64 price;  // bytes 0 to 7, signed, read here as unsigned
   UINT64 qty;    // bytes 8 to 15, signed, read here as unsigned
-} DepthSnapshotStreamEventMessageAsksGroup;
+} AsksGroup;
 
 // asks Block
-typedef struct _DepthSnapshotStreamEventMessageAsksGroups {
-  UINT16 block_length;                                                                                                                         // bytes 0 to 1
-  UINT16 num_in_group_uint_16;                                                                                                                 // bytes 2 to 3
-  DepthSnapshotStreamEventMessageAsksGroup depth_snapshot_stream_event_message_asks_group[:byte-size (((UINT32) num_in_group_uint_16) * 16)];
-} DepthSnapshotStreamEventMessageAsksGroups;
+typedef struct _AsksGroups {
+  UINT16 block_length;                                                      // bytes 0 to 1
+  UINT16 num_in_group_uint_16;                                              // bytes 2 to 3
+  AsksGroup asks_group[:byte-size (((UINT32) num_in_group_uint_16) * 16)];
+} AsksGroups;
 
 // DepthSnapshotStreamEventMessage
 typedef struct _DepthSnapshotStreamEventMessage {
-  UINT64 event_time;                                                                          // bytes 0 to 7, signed, read here as unsigned
-  UINT64 book_update_id;                                                                      // bytes 8 to 15, signed, read here as unsigned
-  UINT8 price_exponent;                                                                       // byte 16, signed, read here as unsigned
-  UINT8 qty_exponent;                                                                         // byte 17, signed, read here as unsigned
-  DepthSnapshotStreamEventMessageBidsGroups depth_snapshot_stream_event_message_bids_groups;
-  DepthSnapshotStreamEventMessageAsksGroups depth_snapshot_stream_event_message_asks_groups;
+  UINT64 event_time;       // bytes 0 to 7, signed, read here as unsigned
+  UINT64 book_update_id;   // bytes 8 to 15, signed, read here as unsigned
+  UINT8 price_exponent;    // byte 16, signed, read here as unsigned
+  UINT8 qty_exponent;      // byte 17, signed, read here as unsigned
+  BidsGroups bids_groups;
+  AsksGroups asks_groups;
   Symbol symbol;
 } DepthSnapshotStreamEventMessage;
 
-// bids Block
-typedef struct _DepthDiffStreamEventMessageBidsGroups {
-  UINT16 block_length;                                                                                                                     // bytes 0 to 1
-  UINT16 num_in_group_uint_16;                                                                                                             // bytes 2 to 3
-  DepthSnapshotStreamEventMessageBidsGroup depth_diff_stream_event_message_bids_group[:byte-size (((UINT32) num_in_group_uint_16) * 16)];
-} DepthDiffStreamEventMessageBidsGroups;
-
-// asks Block
-typedef struct _DepthDiffStreamEventMessageAsksGroups {
-  UINT16 block_length;                                                                                                                     // bytes 0 to 1
-  UINT16 num_in_group_uint_16;                                                                                                             // bytes 2 to 3
-  DepthSnapshotStreamEventMessageAsksGroup depth_diff_stream_event_message_asks_group[:byte-size (((UINT32) num_in_group_uint_16) * 16)];
-} DepthDiffStreamEventMessageAsksGroups;
-
 // DepthDiffStreamEventMessage
 typedef struct _DepthDiffStreamEventMessage {
-  UINT64 event_time;                                                                  // bytes 0 to 7, signed, read here as unsigned
-  UINT64 first_book_update_id;                                                        // bytes 8 to 15, signed, read here as unsigned
-  UINT64 last_book_update_id;                                                         // bytes 16 to 23, signed, read here as unsigned
-  UINT8 price_exponent;                                                               // byte 24, signed, read here as unsigned
-  UINT8 qty_exponent;                                                                 // byte 25, signed, read here as unsigned
-  DepthDiffStreamEventMessageBidsGroups depth_diff_stream_event_message_bids_groups;
-  DepthDiffStreamEventMessageAsksGroups depth_diff_stream_event_message_asks_groups;
+  UINT64 event_time;            // bytes 0 to 7, signed, read here as unsigned
+  UINT64 first_book_update_id;  // bytes 8 to 15, signed, read here as unsigned
+  UINT64 last_book_update_id;   // bytes 16 to 23, signed, read here as unsigned
+  UINT8 price_exponent;         // byte 24, signed, read here as unsigned
+  UINT8 qty_exponent;           // byte 25, signed, read here as unsigned
+  BidsGroups bids_groups;
+  AsksGroups asks_groups;
   Symbol symbol;
 } DepthDiffStreamEventMessage;
 

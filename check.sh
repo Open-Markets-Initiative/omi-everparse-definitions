@@ -8,10 +8,12 @@
 #
 # Each definition is given to everparse, which proves the validators it writes: that they read
 # no byte outside the buffer, read no byte twice, and accept exactly what the definition
-# describes. A definition that is not proved fails.
+# describes. A definition that is not proved fails, as does one whose proof needs more than
+# MEMORY megabytes, 12288 unless set: unbounded, a large one exhausts a hosted runner, which is
+# then lost with every definition still to come.
 #
 # Once proved, its validators are written as C and compiled (CC, or cc). Writing the C can take
-# far more memory than proving it, so it is given at most MEMORY megabytes, 12288 unless set. A
+# far more memory than proving it, so it too is given at most MEMORY megabytes. A
 # definition whose C cannot be written within that, or within LIMIT, is reported as proved
 # without its C and does not fail; C that is written and does not compile fails.
 #
@@ -83,7 +85,7 @@ stopped() {
 
 trap stopped TERM INT
 
-echo "verifying $count definitions, $jobs at a time, each for at most ${limit}s, its C within ${memory} MB"
+echo "verifying $count definitions, $jobs at a time, each for at most ${limit}s, within ${memory} MB"
 
 # one definition: tried in a directory of its own, its result written the moment it is known, and its
 # log kept only when it fails. A definition everparse is still proving after LIMIT seconds is stopped
@@ -118,8 +120,10 @@ echo "$definitions" | xargs -P "$jobs" -n 1 sh -c '
     fi
   }
 
-  # the proof: the F* written, then its interface and its implementation proved
+  # the proof: the F* written, then its interface and its implementation proved, under MEMORY megabytes
+  # too, or one large definition takes the whole machine and the hosted runner with it
   (cd "$work" \
+    && { ulimit -v $((memory * 1024)) 2> /dev/null || true; } \
     && run "$start" --no_batch "$module.3d" \
     && run "$start" --__micro_step verify "out/$module.fsti" \
     && run "$start" --__micro_step verify "out/$module.fst") > "$work/log" 2>&1
@@ -157,7 +161,12 @@ echo "$definitions" | xargs -P "$jobs" -n 1 sh -c '
 
     case "$proved" in
       124|137) why="took longer than ${limit}s to prove" ;;
-      *) why="failed to prove" ;;
+      *)
+        if grep -q -i -E "out of memory|out_of_memory|not enough heap memory|cannot allocate|bad_alloc" "$work/log"; then
+          why="needed more than ${memory} MB to prove"
+        else
+          why="failed to prove"
+        fi ;;
     esac
   elif [ "$written" -ne 0 ]; then
     case "$written" in

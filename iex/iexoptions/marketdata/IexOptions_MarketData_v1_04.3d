@@ -373,26 +373,26 @@ typedef struct _Message {
 } Message;
 
 // messages
-typedef struct _SequencedPacketMessageMessagesGroup (mutable UINT32 * tally) {
+typedef struct _MessagesGroup (mutable UINT32 * tally) {
   unit counted {:on-success var counted_so_far = *tally; if (counted_so_far < 4294967295) { *tally = counted_so_far + 1; return true; } else { return false; } };
   Message message;
-} SequencedPacketMessageMessagesGroup;
+} MessagesGroup;
 
 // messages Block
-typedef struct _SequencedPacketMessageMessagesGroups (UINT32 available, mutable UINT32 * tally) where (available >= 2) {
-  UINT8 block_length_short;                                                                                                                                // byte 0
-  UINT8 num_in_group;                                                                                                                                      // byte 1
-  unit sequenced_packet_message_messages_group_tally_start {:on-success *tally = 0; return true; };
-  SequencedPacketMessageMessagesGroup(tally) sequenced_packet_message_messages_group[:byte-size (available - 2)];
-  unit sequenced_packet_message_messages_group_tally_check {:on-success var counted_so_far = *tally; return counted_so_far == ((UINT32) num_in_group); };
-} SequencedPacketMessageMessagesGroups;
+typedef struct _MessagesGroups (UINT32 available, mutable UINT32 * tally) where (available >= 2) {
+  UINT8 block_length_short;                                                                                                       // byte 0
+  UINT8 num_in_group;                                                                                                             // byte 1
+  unit messages_group_tally_start {:on-success *tally = 0; return true; };
+  MessagesGroup(tally) messages_group[:byte-size (available - 2)];
+  unit messages_group_tally_check {:on-success var counted_so_far = *tally; return counted_so_far == ((UINT32) num_in_group); };
+} MessagesGroups;
 
 // SequencedPacketMessage
 typedef struct _SequencedPacketMessage (UINT32 available, mutable UINT32 * tally) where (available >= 20) {
-  UINT32 channel_id;                                                                                       // bytes 0 to 3
-  UINT64 sequence_number;                                                                                  // bytes 4 to 11
-  UINT64 sequence_time;                                                                                    // bytes 12 to 19
-  SequencedPacketMessageMessagesGroups((available - 20), tally) sequenced_packet_message_messages_groups;
+  UINT32 channel_id;                                        // bytes 0 to 3
+  UINT64 sequence_number;                                   // bytes 4 to 11
+  UINT64 sequence_time;                                     // bytes 12 to 19
+  MessagesGroups((available - 20), tally) messages_groups;
 } SequencedPacketMessage;
 
 // SessionShutdownMessage
