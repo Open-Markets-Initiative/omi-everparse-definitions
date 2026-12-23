@@ -353,61 +353,6 @@ typedef struct _TopsTradeBreakMessage {
   UINT8 trade_condition;  // byte 20
 } TopsTradeBreakMessage;
 
-// HeartbeatMessage
-typedef struct _HeartbeatMessage {
-  UINT32 channel_id;       // bytes 0 to 3
-  UINT64 sequence_number;  // bytes 4 to 11
-} HeartbeatMessage;
-
-casetype _OptionalMessageData (Bool present, UINT32 length) {
-  switch (present) {
-    case true: UINT8 message_data[length];
-    case false: unit absent;
-  }
-} OptionalMessageData;
-
-// message data struct
-typedef struct _Message {
-  UINT16 message_length;                                                                   // bytes 0 to 1
-  OptionalMessageData((message_length > 0x0000), ((UINT32) message_length)) message_data;
-} Message;
-
-// messages
-typedef struct _MessagesGroup (mutable UINT32 * tally) {
-  unit counted {:on-success var counted_so_far = *tally; if (counted_so_far < 4294967295) { *tally = counted_so_far + 1; return true; } else { return false; } };
-  Message message;
-} MessagesGroup;
-
-// messages Block
-typedef struct _MessagesGroups (UINT32 available, mutable UINT32 * tally) where (available >= 2) {
-  UINT8 block_length_short;                                                                                                       // byte 0
-  UINT8 num_in_group;                                                                                                             // byte 1
-  unit messages_group_tally_start {:on-success *tally = 0; return true; };
-  MessagesGroup(tally) messages_group[:byte-size (available - 2)];
-  unit messages_group_tally_check {:on-success var counted_so_far = *tally; return counted_so_far == ((UINT32) num_in_group); };
-} MessagesGroups;
-
-// SequencedPacketMessage
-typedef struct _SequencedPacketMessage (UINT32 available, mutable UINT32 * tally) where (available >= 20) {
-  UINT32 channel_id;                                        // bytes 0 to 3
-  UINT64 sequence_number;                                   // bytes 4 to 11
-  UINT64 sequence_time;                                     // bytes 12 to 19
-  MessagesGroups((available - 20), tally) messages_groups;
-} SequencedPacketMessage;
-
-// SessionShutdownMessage
-typedef struct _SessionShutdownMessage {
-  UINT32 channel_id;       // bytes 0 to 3
-  UINT64 sequence_number;  // bytes 4 to 11
-} SessionShutdownMessage;
-
-// SequenceNumberResetMessage
-typedef struct _SequenceNumberResetMessage {
-  UINT32 channel_id;       // bytes 0 to 3
-  UINT64 sequence_number;  // bytes 4 to 11
-  UINT64 sequence_time;    // bytes 12 to 19
-} SequenceNumberResetMessage;
-
 // RetransmissionRequestMessage
 typedef struct _RetransmissionRequestMessage {
   UINT64 begin_sequence;  // bytes 0 to 7
@@ -436,7 +381,7 @@ typedef struct _SnapshotHeaderMessage {
 } SnapshotHeaderMessage;
 
 // Branch
-casetype _Payload (UINT16 selector, UINT32 available, mutable UINT32 * tally) {
+casetype _Payload (UINT16 selector, UINT32 available) {
   switch (selector) {
     case 0x0001: UnderlyingRefDataMessage underlying_ref_data_message;
     case 0x0002: SymbolMappingMessage symbol_mapping_message;
@@ -458,10 +403,6 @@ casetype _Payload (UINT16 selector, UINT32 available, mutable UINT32 * tally) {
     case 0x00CA: TradeMessage trade_message;
     case 0x00CB: TradeCorrectionMessage trade_correction_message;
     case 0x00CC: TopsTradeBreakMessage tops_trade_break_message;
-    case 0x012C: HeartbeatMessage heartbeat_message;
-    case 0x012D: SequencedPacketMessage(available, tally) sequenced_packet_message;
-    case 0x012E: SessionShutdownMessage session_shutdown_message;
-    case 0x012F: SequenceNumberResetMessage sequence_number_reset_message;
     case 0x0190: unit server_heartbeat_message;
     case 0x0191: unit client_heartbeat_message;
     case 0x0192: RetransmissionRequestMessage retransmission_request_message;
@@ -471,20 +412,32 @@ casetype _Payload (UINT16 selector, UINT32 available, mutable UINT32 * tally) {
   }
 } Payload;
 
-// Iex Options length-framed Sbe Message
-typedef struct _SbeMessage (mutable UINT32 * tally) {
-  UINT16 packet_length { packet_length >= 12 };                                                                                                       // bytes 0 to 1
-  UINT16 block_length;                                                                                                                                // bytes 2 to 3
-  UINT16 template_id;                                                                                                                                 // bytes 4 to 5
-  UINT16 schema_id;                                                                                                                                   // bytes 6 to 7
-  UINT16 version;                                                                                                                                     // bytes 8 to 9
-  Payload(template_id, ((((UINT32) packet_length) - 2) - 10), tally) payload[:byte-size-single-element-array ((((UINT32) packet_length) - 2) - 10)];
-} SbeMessage;
+// One message of the packet: its length, its Sbe header, then the body its template id names
+typedef struct _SequencedMessage (mutable UINT32 * tally) {
+  unit counted {:on-success var counted_so_far = *tally; if (counted_so_far < 4294967295) { *tally = counted_so_far + 1; return true; } else { return false; } };
+  UINT16 message_length { message_length >= 8 };                                                                                                                   // bytes 0 to 1
+  UINT16 block_length;                                                                                                                                             // bytes 2 to 3
+  UINT16 template_id;                                                                                                                                              // bytes 4 to 5
+  UINT16 schema_id;                                                                                                                                                // bytes 6 to 7
+  UINT16 version;                                                                                                                                                  // bytes 8 to 9
+  Payload(template_id, ((((UINT32) message_length) + 2) - 10)) payload[:byte-size-single-element-array ((((UINT32) message_length) + 2) - 10)];
+} SequencedMessage;
 
 // ---- Packet: Packet ----------------------------------------------------------
 
-// Iex Options Market Data Udp Packet
-entrypoint typedef struct _Packet (UINT32 available, mutable UINT32 * tally) {
-  SbeMessage(tally) sbe_message[:byte-size available];
+// Iex Options Market Data Udp Packet: a Sequenced Packet, its header then the messages it counts
+entrypoint typedef struct _Packet (UINT32 available, mutable UINT32 * tally) where (available >= 30) {
+  UINT16 packet_block_length;                                                                                                         // bytes 0 to 1
+  UINT16 packet_template_id;                                                                                                          // bytes 2 to 3
+  UINT16 packet_schema_id;                                                                                                            // bytes 4 to 5
+  UINT16 packet_version;                                                                                                              // bytes 6 to 7
+  UINT32 channel_id;                                                                                                                  // bytes 8 to 11
+  UINT64 sequence_number;                                                                                                             // bytes 12 to 19
+  UINT64 sequence_time;                                                                                                               // bytes 20 to 27
+  UINT8 messages_block_length;                                                                                                        // byte 28
+  UINT8 message_count;                                                                                                                // byte 29
+  unit sequenced_message_tally_start {:on-success *tally = 0; return true; };
+  SequencedMessage(tally) sequenced_message[:byte-size (available - 30)];
+  unit sequenced_message_tally_check {:on-success var counted_so_far = *tally; return counted_so_far == ((UINT32) message_count); };
 } Packet;
 

@@ -204,16 +204,28 @@ typedef struct _Message (mutable UINT32 * tally) {
   Payload(message_type, ((((UINT32) length) + 2) - 3)) payload[:byte-size-single-element-array ((((UINT32) length) + 2) - 3)];
 } Message;
 
+typedef struct _MessageRun (UINT16 count, UINT32 available, mutable UINT32 * tally) {
+  unit message_tally_start {:on-success *tally = 0; return true; };
+  Message(tally) message[:byte-size available];
+  unit message_tally_check {:on-success var counted_so_far = *tally; return counted_so_far == ((UINT32) count); };
+} MessageRun;
+
+// Branch
+casetype _Messages (UINT16 selector, UINT16 count, UINT32 available, mutable UINT32 * tally) {
+  switch (selector) {
+    case 0x0000: unit heartbeat;
+    default: MessageRun(count, available, tally) message;
+  }
+} Messages;
+
 // ---- Packet: Packet ----------------------------------------------------------
 
 // Aspen Udp Packet
 entrypoint typedef struct _Packet (UINT32 available, mutable UINT32 * tally) where (available >= 20) {
-  UINT8 market_day_identifier[9];                                                                                   // bytes 0 to 8
-  UINT8 feed_identifier;                                                                                            // byte 9
-  UINT64 sequence;                                                                                                  // bytes 10 to 17
-  UINT16 count;                                                                                                     // bytes 18 to 19
-  unit message_tally_start {:on-success *tally = 0; return true; };
-  Message(tally) message[:byte-size (available - 20)];
-  unit message_tally_check {:on-success var counted_so_far = *tally; return counted_so_far == ((UINT32) count); };
+  UINT8 market_day_identifier[9];                                                                              // bytes 0 to 8
+  UINT8 feed_identifier;                                                                                       // byte 9
+  UINT64 sequence;                                                                                             // bytes 10 to 17
+  UINT16 count;                                                                                                // bytes 18 to 19
+  Messages(count, count, (available - 20), tally) messages[:byte-size-single-element-array (available - 20)];
 } Packet;
 
